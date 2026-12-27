@@ -2,5 +2,39 @@
   "version": 1,
   "dockerfile": ".swarmloop/Dockerfile",
   "setup": "if [ -f package-lock.json ]; then npm ci; fi",
-  "cache": ["/home/sandbox/.cache/npm"]
+  "cache": ["/home/sandbox/.cache/npm"],
+  "checks": [
+    { "name": "format", "run": "npm run format" },
+    { "name": "lint", "run": "npm run lint" },
+    { "name": "typecheck", "run": "npm run typecheck" },
+    { "name": "test", "run": "npm test" },
+    { "name": "build", "run": "npm run build" },
+    { "name": "modules", "run": "npm run modules" },
+    { "name": "boundaries", "run": "npm run boundaries" },
+    { "name": "unused", "run": "npm run unused" },
+    { "name": "secrets", "run": "npm run secrets" },
+    {
+      "name": "dependencies",
+      "run": "npm run audit",
+      "paths": ["package.json", "package-lock.json", "Dockerfile", ".swarmloop/Dockerfile"]
+    },
+    { "name": "smoke", "run": "npm run build && npm run smoke" }
+  ],
+  "architecture": {
+    "version": 1,
+    "has": [],
+    "rules": {
+      "modules": { "check": "modules", "proof": "test/proofs/shape.spec.ts" },
+      "boundaries": { "check": "boundaries", "proof": "test/proofs/shape.spec.ts" },
+      "shared-once": { "check": "lint", "proof": "test/proofs/lint.spec.ts" },
+      "dangerous-uses": { "check": "lint", "proof": "test/proofs/lint.spec.ts" },
+      "supply-chain": {
+        "check": ["secrets", "dependencies"],
+        "proof": "test/proofs/supply-chain.spec.ts"
+      },
+      "errors-and-traces": {
+        "review": "There is no code yet that answers errors or writes logs."
+      }
+    }
+  }
 }
