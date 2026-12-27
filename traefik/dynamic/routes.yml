@@ -1,0 +1,17 @@
+# The route of the public address: the dashboard at DOMAIN. DOMAIN is read by Traefik's Go
+# templates, so the address follows the setting.
+http:
+  routers:
+    dashboard:
+      rule: 'Host(`{{ env "DOMAIN" }}`)'
+      entryPoints:
+        - websecure
+      service: dashboard
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    dashboard:
+      loadBalancer:
+        servers:
+          - url: http://dashboard:3000

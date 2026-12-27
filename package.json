@@ -1,0 +1,52 @@
+{
+  "name": "inshop-crm-dashboard",
+  "version": "0.1.0",
+  "description": "The admin dashboard of the inshop CRM, on Next.js, React, Material UI and TypeScript.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "next build",
+    "start": "node .next/standalone/server.js",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "lint": "eslint .",
+    "typecheck": "node node_modules/typescript7/bin/tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "boundaries": "depcruise --config .dependency-cruiser.cjs src test scripts",
+    "modules": "node scripts/checks/structure.mjs .",
+    "unused": "knip",
+    "secrets": "node scripts/checks/secrets.mjs .",
+    "audit": "node scripts/checks/audit.mjs",
+    "smoke": "node scripts/checks/smoke.mjs"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.6.0",
+    "knip": "^6.58.0",
+    "prettier": "^3.10.3",
+    "secretlint": "^15.4.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "^8.77.0",
+    "typescript7": "npm:typescript@^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

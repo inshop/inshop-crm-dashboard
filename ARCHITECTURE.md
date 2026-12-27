@@ -54,7 +54,7 @@ browser page -> generated RTK Query hook -> `/api` on the Next.js server, which 
 
 ## Part 2: code by folder
 
-- `src/app/`: the pages of the App Router, on the old page paths. `src/app/api/[...path]/route.ts` holds the session cookie and the `/api` forwarding to inshop-crm-server.
+- `src/app/`: the pages of the App Router, on the old page paths. `src/app/api/[...path]/route.ts` holds the session cookie and the `/api` forwarding to inshop-crm-server. Its files so far are `layout.tsx`, the root layout; `providers.tsx`, the client providers of the theme and the App Router cache; and `page.tsx`, the start page, which draws nothing yet.
 - `src/sections/<area>/`: one folder per area, each naming its own columns and fields. The areas are `sign-in`, `dictionaries`, `clients`, `users`, `projects`, `dashboard` and `calendar`; `calendar` also holds history.
 - `src/components/`: the shared pieces. `DataTable.tsx` is the table, `fields/` holds the form fields, `PageFrame.tsx` is the page frame, `ShowPage.tsx` is the show page, and `rights.ts` decides who may do what.
 - `src/api/`: the generated client, with the types and the RTK Query hooks. It is generated from `openapi/` and not edited by hand.
@@ -63,12 +63,26 @@ browser page -> generated RTK Query hook -> `/api` on the Next.js server, which 
 - `parity/`: the parity suite and the records of the old screens and their parity report. The screen areas are in `parity/screens/<area>/`.
 - `docs/PARITY.md`: the coverage list, with one row per behavior of the old admin.
 - `architecture/`: one process file for each process in Part 3.
+- `scripts/checks/`: the checks. `all.mjs` runs every check of `.swarmloop.json`, in order. `cli.mjs` sets the exit code, and `map.mjs` reads this page's folders and section areas. `structure.mjs` checks the folder shape, `secrets.mjs` the secrets and the lockfile, and `audit.mjs` the holes of npm audit. `smoke.mjs` starts the built server as the image does.
+- `test/support/tree.ts`: the one helper that makes a temporary tree for a proof, under `.proof-tmp/`.
+- `test/proofs/`: one proof for each check and rule, with `fixtures/` for the smoke check's servers. `lint.spec.ts` covers format and lint, `toolchain.spec.ts` the type check, the tests and the build, `shape.spec.ts` the modules, boundaries and unused code, `supply-chain.spec.ts` the secrets and the dependencies, `running.spec.ts` the smoke check, and `architecture.spec.ts` the architecture section.
+- `traefik/`: `traefik.yml`, the static configuration of Traefik, and `dynamic/routes.yml`, its one route from `DOMAIN` to the dashboard.
+- `.github/`: `workflows/ci.yml`, the CI workflow, and the two CI-only files of the domain test, `compose.domain-test.yaml` and `traefik-test-tls.yml`.
 
 Root files:
 
 - `docker-compose.yml`: `docker compose up` in a fresh clone starts the whole system with demo data and a demo login, at one public address: admin at `/`, API under `/api`. The one setting that changes the address is `PUBLIC_URL`.
 - `LICENSE`: MIT, with the old admin's copyright line.
 - `README.md`: its first line says it was rewritten from the old one by swarmloop (https://github.com/swarmloop/swarmloop) and that every change is in the pull requests. It links inshop-crm-server and the parity report, and it shows an old and a new screen side by side.
+- `package.json` and `package-lock.json`: the packages and the scripts of the checks. The lockfile is made by npm.
+- `tsconfig.json`: the strict TypeScript settings of `src/`, `test/` and the root configs. `next.config.ts` sets the standalone output that the image runs.
+- `vitest.config.ts`, `eslint.config.mjs`, `.prettierrc`, `.prettierignore`, `knip.json`, `.dependency-cruiser.cjs`, `.secretlintrc.json` and `.secretlintignore`: the settings of the checks.
+- `.swarmloop.json`: the checks, each with its command, and the `architecture` section that names each rule's check and proof.
+- `AGENTS.md`: the rules for every change, which a check or a reviewer reads.
+- `Dockerfile` and `.dockerignore`: the dashboard image, a build of the standalone output that runs as the node user.
+- `.env.example`: every setting with its meaning and no real value.
+- `.gitignore`: the files that are not committed, such as `node_modules`, `.next` and `.env`.
+- `ARCHITECTURE.md`: this map.
 
 ### Run environment
 
