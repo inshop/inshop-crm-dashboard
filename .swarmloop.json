@@ -13,11 +13,6 @@
     { "name": "boundaries", "run": "npm run boundaries" },
     { "name": "unused", "run": "npm run unused" },
     { "name": "secrets", "run": "npm run secrets" },
-    {
-      "name": "dependencies",
-      "run": "npm run audit",
-      "paths": ["package.json", "package-lock.json", "Dockerfile", ".swarmloop/Dockerfile"]
-    },
     { "name": "smoke", "run": "npm run build && npm run smoke" }
   ],
   "architecture": {
@@ -29,7 +24,7 @@
       "shared-once": { "check": "lint", "proof": "test/proofs/lint.spec.ts" },
       "dangerous-uses": { "check": "lint", "proof": "test/proofs/lint.spec.ts" },
       "supply-chain": {
-        "check": ["secrets", "dependencies"],
+        "check": "secrets",
         "proof": "test/proofs/supply-chain.spec.ts"
       },
       "errors-and-traces": {

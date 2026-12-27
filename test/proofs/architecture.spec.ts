@@ -17,7 +17,6 @@ const PROOFS: Record<string, string> = {
   boundaries: 'test/proofs/shape.spec.ts',
   unused: 'test/proofs/shape.spec.ts',
   secrets: 'test/proofs/supply-chain.spec.ts',
-  dependencies: 'test/proofs/supply-chain.spec.ts',
   smoke: 'test/proofs/running.spec.ts',
 };
 

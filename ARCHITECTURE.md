@@ -63,11 +63,11 @@ browser page -> generated RTK Query hook -> `/api` on the Next.js server, which 
 - `parity/`: the parity suite and the records of the old screens and their parity report. The screen areas are in `parity/screens/<area>/`.
 - `docs/PARITY.md`: the coverage list, with one row per behavior of the old admin.
 - `architecture/`: one process file for each process in Part 3.
-- `scripts/checks/`: the checks. `all.mjs` runs every check of `.swarmloop.json`, in order. `cli.mjs` sets the exit code, and `map.mjs` reads this page's folders and section areas. `structure.mjs` checks the folder shape, `secrets.mjs` the secrets and the lockfile, and `audit.mjs` the holes of npm audit. `smoke.mjs` starts the built server as the image does.
+- `scripts/checks/`: the checks. `all.mjs` runs every check of `.swarmloop.json`, in order, and not the audit, which CI runs as its own step. `cli.mjs` sets the exit code, and `map.mjs` reads this page's folders and section areas. `structure.mjs` checks the folder shape, `secrets.mjs` the secrets and the lockfile, and `audit.mjs` the holes of npm audit. `smoke.mjs` starts the built server as the image does.
 - `test/support/tree.ts`: the one helper that makes a temporary tree for a proof, under `.proof-tmp/`.
-- `test/proofs/`: one proof for each check and rule, with `fixtures/` for the smoke check's servers. `lint.spec.ts` covers format and lint, `toolchain.spec.ts` the type check, the tests and the build, `shape.spec.ts` the modules, boundaries and unused code, `supply-chain.spec.ts` the secrets and the dependencies, `running.spec.ts` the smoke check, and `architecture.spec.ts` the architecture section.
+- `test/proofs/`: one proof for each check and rule, with `fixtures/` for the smoke check's servers. `lint.spec.ts` covers format and lint, `toolchain.spec.ts` the type check, the tests and the build, `shape.spec.ts` the modules, boundaries and unused code, `supply-chain.spec.ts` the secrets, the audit and the CI step that runs it, `running.spec.ts` the smoke check, and `architecture.spec.ts` the architecture section.
 - `traefik/`: `traefik.yml`, the static configuration of Traefik, and `dynamic/routes.yml`, its one route from `DOMAIN` to the dashboard.
-- `.github/`: `workflows/ci.yml`, the CI workflow, and the two CI-only files of the domain test, `compose.domain-test.yaml` and `traefik-test-tls.yml`.
+- `.github/`: `workflows/ci.yml`, the CI workflow, and the two CI-only files of the domain test, `compose.domain-test.yaml` and `traefik-test-tls.yml`. The CI `checks` job runs every check of `all.mjs`, then `npm run audit` as its own blocking step, because the audit needs a network and a run's checks step has none.
 
 Root files:
 
@@ -110,3 +110,4 @@ Rule: the image build and the setup command must succeed from the head of the br
 6. **Only free packages** (2026-12-27). Reason: the project needs no paid license, so MUI X Pro and Premium are not used.
 7. **Parity records kept in this repository** (2026-12-27). Reason: the old screens and the parity report are reviewed beside the code that must match them.
 8. **Old page paths kept** (2026-12-27). Reason: the links and bookmarks of the old admin keep working.
+9. **Audit in CI** (2026-12-27). Reason: the audit needs a network and a run's checks step has none, so `npm run audit` runs as its own blocking step of the CI `checks` job, and `node scripts/checks/all.mjs` does not run it.

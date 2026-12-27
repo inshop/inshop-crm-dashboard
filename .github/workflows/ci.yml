@@ -20,6 +20,13 @@ jobs:
             -v "$PWD:/source:ro" \
             inshop-dashboard-checks \
             sh -c 'cp -r /source /home/node/work && cd /home/node/work && npm ci && node scripts/checks/all.mjs'
+      - name: Audit the dependencies
+        run: |
+          docker run --rm --user node \
+            -e npm_config_cache=/home/node/.npm \
+            -v "$PWD:/source:ro" \
+            inshop-dashboard-checks \
+            sh -c 'cp -r /source /home/node/work && cd /home/node/work && npm run audit'
 
   compose:
     runs-on: ubuntu-latest
