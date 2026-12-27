@@ -80,4 +80,6 @@ section: its folder under `src/sections/<area>/`, its columns and fields, and it
 ## Checks to run before a change is handed over
 
 The commands are in `package.json` and listed in `.swarmloop.json`. `node scripts/checks/all.mjs`
-runs them all, as CI does.
+runs every listed check, in order, as CI does. It does not run `npm run audit`: CI runs the audit
+as its own blocking step of the `checks` job, because the audit needs a network and a run's
+checks step has none.

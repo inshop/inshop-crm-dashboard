@@ -41,4 +41,4 @@ npm run audit       # high and critical holes that have a fix
 npm run smoke       # the built server started as the image starts it
 ```
 
-`node scripts/checks/all.mjs` runs every check listed in `.swarmloop.json`, as CI does.
+`node scripts/checks/all.mjs` runs every check listed in `.swarmloop.json`, in order, as CI does. It does not run `npm run audit`: CI runs the audit as its own blocking step, because the audit needs a network and a run's checks step has none.
