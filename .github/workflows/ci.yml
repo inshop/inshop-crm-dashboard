@@ -34,6 +34,10 @@ jobs:
           docker compose down
           docker compose up --wait
           curl --fail --silent --show-error http://localhost:3000/ > /dev/null
+      - name: Print what listens on ports 80 and 443 and which containers publish them
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
+          docker ps --format 'table {{.Names}}\t{{.Ports}}'
       - name: Start the domain profile with a self-signed certificate
         run: |
           docker compose down
