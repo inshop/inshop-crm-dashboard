@@ -126,6 +126,20 @@ describe('the pins of the old system', () => {
   });
 });
 
+describe('the clock of the old admin', () => {
+  it('builds the threaded libfaketime, copies it into the admin image and preloads it', () => {
+    expect(adminDockerfile).toContain('make -C /src/src libfaketimeMT.so.1');
+    expect(adminDockerfile).toContain(
+      'COPY --from=libfaketime /src/src/libfaketimeMT.so.1 /usr/local/lib/libfaketimeMT.so.1',
+    );
+    expect(adminDockerfile).toMatch(/LD_PRELOAD=\/usr\/local\/lib\/libfaketimeMT\.so\.1/);
+  });
+
+  it('no longer builds, copies or preloads the single-thread libfaketime', () => {
+    expect(adminDockerfile).not.toContain('libfaketime.so.1');
+  });
+});
+
 describe('the legacy services of the compose file', () => {
   it('names the five legacy services', () => {
     expect([...legacy.keys()].sort()).toStrictEqual([

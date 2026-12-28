@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { SESSION_COOKIES } from '../../parity/legacy/front.mjs';
 
 // The Playwright adapter of the browser check. It opens the old admin in the renderer of the run,
 // through CDP, or in a browser of its own when there is none. It reports what the page did, and
@@ -33,6 +34,15 @@ export function pageAddress(origin, path) {
   return new URL(path, origin).href;
 }
 
+/**
+ * The names, and only the names, of the session cookies among the cookies of an origin.
+ * @param {ReadonlyArray<{ name: string, value: string }>} cookies
+ * @returns {string[]}
+ */
+export function sessionCookieNames(cookies) {
+  return SESSION_COOKIES.filter((name) => cookies.some((cookie) => cookie.name === name));
+}
+
 function playwrightVisitor(page, origin) {
   return {
     async setClock(time) {
@@ -43,10 +53,13 @@ function playwrightVisitor(page, origin) {
       try {
         const response = await page.goto(pageAddress(origin, path));
         await page.waitForLoadState('networkidle');
+        const cookies = await page.context().cookies(origin);
         return {
           status: response?.status() ?? 0,
           path: pathOf(page.url()),
           apiCalls: api.calls(),
+          documents: await api.documents(),
+          sessionCookies: sessionCookieNames(cookies),
         };
       } finally {
         api.stop();
@@ -69,24 +82,69 @@ function playwrightVisitor(page, origin) {
   };
 }
 
-// Collects the method, path and status of each API call the page sends, until stopped.
-function watchApi(page) {
+// Collects the method, path and status of each API call the page sends, and the path, status, Date
+// header and token claims of each document the page loads (the navigation and each redirect of it),
+// in the order they arrived, until stopped. The claims are read when the documents are asked for: a
+// request's own headers leave out its cookies, so they come from its full headers.
+/**
+ * @param {object} page the Playwright page, or a fake of its `on`, `off` and `mainFrame`
+ */
+export function watchApi(page) {
   const calls = [];
+  const documents = [];
   const listener = (response) => {
     const path = pathOf(response.url());
     if (path.startsWith(API_PREFIX)) {
       calls.push({ method: response.request().method(), path, status: response.status() });
+    } else if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) {
+      documents.push({
+        path,
+        status: response.status(),
+        date: response.headers().date,
+        request: response.request(),
+      });
     }
   };
   page.on('response', listener);
   return {
     calls: () => [...calls],
+    documents: () => Promise.all(documents.map(withClaims)),
     stop: () => {
       page.off('response', listener);
     },
   };
 }
 
+// The document as the check reports it: its request's token claims are read from the full headers.
+async function withClaims({ request, ...document }) {
+  const headers = await request.allHeaders();
+  return { ...document, claims: tokenClaims(headers.cookie) };
+}
+
 function pathOf(url) {
   return new URL(url).pathname;
+}
+
+// Gives back the iat and exp claims of the token in the t cookie of a request, and never the token:
+// the check shows when the admin signed the token and when it expires. Gives back nothing when the
+// request holds no t cookie or the cookie is not a token.
+/**
+ * @param {string | undefined} cookieHeader
+ * @returns {{ iat: number, exp: number } | undefined}
+ */
+export function tokenClaims(cookieHeader) {
+  const pair = (cookieHeader ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith('t='));
+  if (pair === undefined) {
+    return undefined;
+  }
+  try {
+    const [, payload] = pair.slice('t='.length).split('.');
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return { iat: claims.iat, exp: claims.exp };
+  } catch {
+    return undefined;
+  }
 }

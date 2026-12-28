@@ -19,12 +19,15 @@ COPY --from=fetch /src /
 # libfaketime v0.9.8, built from source on this node:10 base. v0.9.10 does not compile here: its
 # libfaketime.c has conflicting types for gettimeofday, an error. v0.9.8 builds with its Makefile as it
 # is, and its library reads FAKETIME_TIMESTAMP_FILE, which the clock needs.
+# The threaded build is the one preloaded. Node runs several threads, and the single-thread build
+# races on one unlocked static buffer under FAKETIME_NO_CACHE=1; after the race the server keeps the
+# real date, so the old admin's token guard sees its token as expired and redirects to `/`.
 FROM node:10 AS libfaketime
 RUN git clone --depth 1 --branch v0.9.8 https://github.com/wolfcw/libfaketime.git /src \
- && make -C /src/src libfaketime.so.1
+ && make -C /src/src libfaketimeMT.so.1
 
 FROM node:10
-COPY --from=libfaketime /src/src/libfaketime.so.1 /usr/local/lib/libfaketime.so.1
+COPY --from=libfaketime /src/src/libfaketimeMT.so.1 /usr/local/lib/libfaketimeMT.so.1
 
 WORKDIR /var/www
 # nuxt.config.js reads these when it loads, so they are set before the build.
@@ -38,7 +41,7 @@ RUN cp .env.dist .env \
 # Set after the build, so the build runs without the fixed clock.
 ENV HOST=0.0.0.0 \
     PORT=3000 \
-    LD_PRELOAD=/usr/local/lib/libfaketime.so.1 \
+    LD_PRELOAD=/usr/local/lib/libfaketimeMT.so.1 \
     FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now \
     FAKETIME_NO_CACHE=1 \
     FAKETIME_DONT_FAKE_MONOTONIC=1
