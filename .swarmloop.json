@@ -68,7 +68,7 @@
       },
       {
         "name": "address-show",
-        "path": "/address/1",
+        "path": "/address/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -100,7 +100,7 @@
       },
       {
         "name": "client-show",
-        "path": "/client/1",
+        "path": "/client/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -132,7 +132,7 @@
       },
       {
         "name": "contact-show",
-        "path": "/contact/1",
+        "path": "/contact/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -164,7 +164,7 @@
       },
       {
         "name": "contact-type-show",
-        "path": "/contact_type/1",
+        "path": "/contact_type/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -196,7 +196,7 @@
       },
       {
         "name": "country-show",
-        "path": "/country/1",
+        "path": "/country/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -228,7 +228,7 @@
       },
       {
         "name": "document-show",
-        "path": "/document/1",
+        "path": "/document/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -260,7 +260,7 @@
       },
       {
         "name": "group-show",
-        "path": "/group/1",
+        "path": "/group/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -292,7 +292,7 @@
       },
       {
         "name": "label-show",
-        "path": "/label/1",
+        "path": "/label/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -324,7 +324,7 @@
       },
       {
         "name": "project-show",
-        "path": "/project/1",
+        "path": "/project/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -356,7 +356,7 @@
       },
       {
         "name": "project-status-show",
-        "path": "/project_status/1",
+        "path": "/project_status/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -388,7 +388,7 @@
       },
       {
         "name": "project-type-show",
-        "path": "/project_type/1",
+        "path": "/project_type/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -420,7 +420,7 @@
       },
       {
         "name": "task-show",
-        "path": "/task/1",
+        "path": "/task/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -452,7 +452,7 @@
       },
       {
         "name": "task-status-show",
-        "path": "/task_status/1",
+        "path": "/task_status/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }
@@ -484,7 +484,7 @@
       },
       {
         "name": "user-show",
-        "path": "/user/1",
+        "path": "/user/1/show",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }

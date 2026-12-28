@@ -35,7 +35,7 @@ function playwrightVisitor(page, origin) {
         return {
           status: response?.status() ?? 0,
           path: pathOf(page.url()),
-          apiStatuses: api.statuses(),
+          apiCalls: api.calls(),
         };
       } finally {
         api.stop();
@@ -50,7 +50,7 @@ function playwrightVisitor(page, origin) {
         // The page leaves the sign-in path when the sign-in is done; a failed one stays on it.
         await page.waitForURL((url) => url.pathname !== SIGN_IN_PATH).catch(() => undefined);
         await page.waitForLoadState('networkidle');
-        return { path: pathOf(page.url()), apiStatuses: api.statuses() };
+        return { path: pathOf(page.url()), apiCalls: api.calls() };
       } finally {
         api.stop();
       }
@@ -58,17 +58,18 @@ function playwrightVisitor(page, origin) {
   };
 }
 
-// Collects the status of each API call the page sends, until stopped.
+// Collects the method, path and status of each API call the page sends, until stopped.
 function watchApi(page) {
-  const statuses = [];
+  const calls = [];
   const listener = (response) => {
-    if (pathOf(response.url()).startsWith(API_PREFIX)) {
-      statuses.push(response.status());
+    const path = pathOf(response.url());
+    if (path.startsWith(API_PREFIX)) {
+      calls.push({ method: response.request().method(), path, status: response.status() });
     }
   };
   page.on('response', listener);
   return {
-    statuses: () => [...statuses],
+    calls: () => [...calls],
     stop: () => {
       page.off('response', listener);
     },

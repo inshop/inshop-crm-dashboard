@@ -33,7 +33,7 @@ export const PAGES = Object.freeze([
     return [
       { name: `${name}-list`, path: `/${entity}` },
       { name: `${name}-create`, path: `/${entity}/create` },
-      { name: `${name}-show`, path: `/${entity}/1` },
+      { name: `${name}-show`, path: `/${entity}/1/show` },
       { name: `${name}-update`, path: `/${entity}/1/update` },
     ];
   }),

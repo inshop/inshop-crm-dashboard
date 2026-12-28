@@ -15,14 +15,22 @@ const DAY_COMMANDS = [
   ['legacy-php', ['php', '-r', 'echo date("Y-m-d");']],
   ['legacy-admin', ['node', '-e', 'process.stdout.write(new Date().toISOString().slice(0, 10))']],
 ];
+// The user forms load the list of languages, which the demo user cannot read: the old API answers
+// 403 to that one call, on these two pages, and that refusal is the old behaviour.
+const LANGUAGES_REFUSAL = { method: 'GET', path: '/api/proxy/languages', status: 403 };
+const EXPECTED_REFUSALS = new Map([
+  ['user-create', LANGUAGES_REFUSAL],
+  ['user-update', LANGUAGES_REFUSAL],
+]);
 
 /**
  * @typedef {{ name: string, path: string }} Page
- * @typedef {{ status: number, path: string, apiStatuses: number[] }} Answer
+ * @typedef {{ method: string, path: string, status: number }} ApiCall
+ * @typedef {{ status: number, path: string, apiCalls: ApiCall[] }} Answer
  * @typedef {{
  *   setClock: (time: Date) => Promise<void>,
  *   open: (path: string) => Promise<Answer>,
- *   signIn: (credentials: { login: string, password: string }) => Promise<{ path: string, apiStatuses: number[] }>,
+ *   signIn: (credentials: { login: string, password: string }) => Promise<{ path: string, apiCalls: ApiCall[] }>,
  * }} Visitor
  * @typedef {{
  *   restoreSnapshot: () => Promise<void>,
@@ -101,7 +109,7 @@ async function signInAsDemo(visitor) {
   if (answer.path !== SIGNED_IN_PATH) {
     problems.push(`the page stayed at ${answer.path}, not ${SIGNED_IN_PATH}`);
   }
-  problems.push(...apiProblems(answer.apiStatuses));
+  problems.push(...apiProblems(answer.apiCalls));
   return problems.map((problem) => `sign in as demo: ${problem}`);
 }
 
@@ -113,15 +121,35 @@ function pageProblems(page, answer) {
   if (answer.path !== page.path) {
     problems.push(`ended at ${answer.path}, not ${page.path}`);
   }
-  problems.push(...apiProblems(answer.apiStatuses));
+  problems.push(...apiProblems(answer.apiCalls, EXPECTED_REFUSALS.get(page.name)));
   return problems.map((problem) => `${page.name} (${page.path}): ${problem}`);
 }
 
-// An API call of the page that answers an error is a problem of the page.
-function apiProblems(statuses) {
-  return statuses
-    .filter((status) => status >= 400)
-    .map((status) => `an API call answered ${String(status)}`);
+// An API call of the page that answers an error is a problem of the page, and names the call. A
+// page with an expected refusal has exactly that call refused and nothing else; without it, or with
+// another refused call beside it, the page has problems.
+function apiProblems(calls, expected) {
+  const refused = calls.filter((call) => call.status >= 400);
+  if (expected !== undefined && refused.length === 1 && sameCall(refused[0], expected)) {
+    return [];
+  }
+  const problems = refused.map(
+    (call) => `an API call answered ${String(call.status)}: ${callLabel(call)}`,
+  );
+  if (expected !== undefined && !refused.some((call) => sameCall(call, expected))) {
+    problems.unshift(
+      `the expected API refusal (${callLabel(expected)}, ${String(expected.status)}) was not made`,
+    );
+  }
+  return problems;
+}
+
+function sameCall(call, other) {
+  return call.method === other.method && call.path === other.path && call.status === other.status;
+}
+
+function callLabel(call) {
+  return `${call.method} ${call.path}`;
 }
 
 function messageOf(error) {

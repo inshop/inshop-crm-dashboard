@@ -7,14 +7,23 @@ import { checkLegacySmoke } from '../../scripts/checks/legacy-smoke.mjs';
 // a visitor whose pages answer as the case says, and services that report the fixed day.
 type Options = Parameters<typeof checkLegacySmoke>[0];
 
+interface ApiCall {
+  method: string;
+  path: string;
+  status: number;
+}
+
 interface World {
   restoreFails?: boolean;
   days?: Record<string, string>;
-  pages?: Record<string, { status?: number; path?: string; apiStatuses?: number[] }>;
+  pages?: Record<string, { status?: number; path?: string; apiCalls?: ApiCall[] }>;
   signInPath?: string;
 }
 
 const DAY = clockNow().toISOString().slice(0, 10);
+const USER_FORMS = ['/user/create', '/user/1/update'];
+// The languages list that the user forms load: the demo user cannot read it, so the old API refuses it.
+const LANGUAGES_REFUSAL: ApiCall = { method: 'GET', path: '/api/proxy/languages', status: 403 };
 
 // Returns the visitor and the services of a world, and what the visitor was asked to do.
 function fakeWorld(world: World = {}) {
@@ -27,9 +36,10 @@ function fakeWorld(world: World = {}) {
     },
     open: (path) => {
       visits.push(path);
-      return Promise.resolve({ status: 200, path, apiStatuses: [], ...world.pages?.[path] });
+      const apiCalls = USER_FORMS.includes(path) ? [LANGUAGES_REFUSAL] : [];
+      return Promise.resolve({ status: 200, path, apiCalls, ...world.pages?.[path] });
     },
-    signIn: () => Promise.resolve({ path: world.signInPath ?? '/dashboard', apiStatuses: [] }),
+    signIn: () => Promise.resolve({ path: world.signInPath ?? '/dashboard', apiCalls: [] }),
   };
   const services: Options['services'] = {
     restoreSnapshot: () =>
@@ -65,10 +75,58 @@ describe('the legacy smoke check', () => {
   });
 
   it('refuses a page whose API call fails, naming it', async () => {
-    const { visitor, services } = fakeWorld({ pages: { '/task': { apiStatuses: [500] } } });
+    const apiCalls = [{ method: 'GET', path: '/api/proxy/task', status: 500 }];
+    const { visitor, services } = fakeWorld({ pages: { '/task': { apiCalls } } });
 
     expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
-      'task-list (/task): an API call answered 500',
+      'task-list (/task): an API call answered 500: GET /api/proxy/task',
+    ]);
+  });
+
+  it('refuses a user form whose expected refusal (403) is not made, naming it', async () => {
+    const { visitor, services } = fakeWorld({ pages: { '/user/create': { apiCalls: [] } } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      'user-create (/user/create): the expected API refusal (GET /api/proxy/languages, 403) was not made',
+    ]);
+  });
+
+  it('refuses a user form that answers its expected call with another status, naming the call', async () => {
+    const apiCalls = [{ method: 'GET', path: '/api/proxy/languages', status: 500 }];
+    const { visitor, services } = fakeWorld({ pages: { '/user/1/update': { apiCalls } } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      'user-update (/user/1/update): the expected API refusal (GET /api/proxy/languages, 403) was not made',
+      'user-update (/user/1/update): an API call answered 500: GET /api/proxy/languages',
+    ]);
+  });
+
+  it('refuses a user form with a refused call beside the expected one, naming both', async () => {
+    const apiCalls = [LANGUAGES_REFUSAL, { method: 'POST', path: '/api/proxy/user', status: 422 }];
+    const { visitor, services } = fakeWorld({ pages: { '/user/create': { apiCalls } } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      'user-create (/user/create): an API call answered 403: GET /api/proxy/languages',
+      'user-create (/user/create): an API call answered 422: POST /api/proxy/user',
+    ]);
+  });
+
+  it('refuses a user form whose only refusal is another 403, naming the call', async () => {
+    const apiCalls = [{ method: 'GET', path: '/api/proxy/groups', status: 403 }];
+    const { visitor, services } = fakeWorld({ pages: { '/user/create': { apiCalls } } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      'user-create (/user/create): the expected API refusal (GET /api/proxy/languages, 403) was not made',
+      'user-create (/user/create): an API call answered 403: GET /api/proxy/groups',
+    ]);
+  });
+
+  it('refuses a 403 on a page that expects none, naming the call', async () => {
+    const apiCalls = [{ method: 'GET', path: '/api/proxy/task', status: 403 }];
+    const { visitor, services } = fakeWorld({ pages: { '/task': { apiCalls } } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      'task-list (/task): an API call answered 403: GET /api/proxy/task',
     ]);
   });
 
