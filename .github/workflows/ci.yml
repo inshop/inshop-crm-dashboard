@@ -95,6 +95,36 @@ jobs:
           ref: bc135443b13e096dbef917e8562cf325d5e99009
           path: inshop-crm-admin
           persist-credentials: false
+      # Temporary: proves the legacy database image with the fixed clock, without docker-compose.yml.
+      # The step db-clock removes it, when legacy-db is built from the image.
+      - name: Temporary - prove the legacy database image with the fixed clock
+        run: |
+          docker build -t legacy-db-clock -f parity/legacy/Dockerfile.db parity/legacy
+          docker run -d --name legacy-db-clock \
+            -e POSTGRES_USER=api -e POSTGRES_DB=api -e POSTGRES_HOST_AUTH_METHOD=trust \
+            -v "$PWD/parity/legacy/clock:/swarmloop/clock:ro" \
+            -v "$PWD/parity/snapshot.sql:/docker-entrypoint-initdb.d/10-snapshot.sql:ro" \
+            -v "$PWD/parity/legacy/label.sql:/docker-entrypoint-initdb.d/20-label.sql:ro" \
+            legacy-db-clock
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs legacy-db-clock; fi; docker rm -f -v legacy-db-clock' EXIT
+          ready=no
+          for _ in $(seq 20); do
+            if docker exec legacy-db-clock pg_isready -h 127.0.0.1 -U api -d api; then
+              ready=yes
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" != yes ]; then
+            echo "the database never answered pg_isready"
+            exit 1
+          fi
+          expected=$(sed 's/^@//; s/ .*//' parity/legacy/clock/now)
+          actual=$(docker exec legacy-db-clock psql -U api -d api -tAc 'select current_date')
+          echo "clock file date: $expected, database current_date: $actual"
+          if [ "$actual" != "$expected" ]; then
+            exit 1
+          fi
       - name: Set up Node.js for the smoke check
         uses: actions/setup-node@v4
         with:
