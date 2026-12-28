@@ -152,7 +152,7 @@ describe('the clock of the database image', () => {
     expect(dbDockerfile).toContain('FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now');
     expect(dbDockerfile).toContain('FAKETIME_NO_CACHE=1');
     expect(dbDockerfile).toContain('FAKETIME_DONT_FAKE_MONOTONIC=1');
-    expect(dbDockerfile).toContain('FAKETIME_DONT_RESET=1');
+    expect(dbDockerfile).not.toContain('FAKETIME_DONT_RESET');
   });
 });
 

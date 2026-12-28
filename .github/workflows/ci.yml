@@ -129,8 +129,6 @@ jobs:
           }
           start_db legacy-db-clock
           trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs legacy-db-clock; fi; docker rm -f -v legacy-db-clock' EXIT
-          probe probe-tick-reset --entrypoint bash legacy-db-clock -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
-          probe probe-tick-noreset --entrypoint env legacy-db-clock -u FAKETIME_DONT_RESET bash -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
           if ! wait_ready legacy-db-clock; then
             docker inspect --format 'status {{.State.Status}}, exit code {{.State.ExitCode}}, error {{.State.Error}}' legacy-db-clock || true
             docker top legacy-db-clock || true
@@ -139,6 +137,12 @@ jobs:
             probe probe-date-nopreload -e LD_PRELOAD= --entrypoint date legacy-db-clock
             probe probe-postgres-preload --entrypoint postgres legacy-db-clock --version
             probe probe-postgres-nopreload -e LD_PRELOAD= --entrypoint postgres legacy-db-clock --version
+            probe probe-tick-noreset --entrypoint bash legacy-db-clock -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
+            probe probe-tick-reset -e FAKETIME_DONT_RESET=1 --entrypoint bash legacy-db-clock -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
+            probe probe-date-preload-user-postgres --user postgres --entrypoint date legacy-db-clock
+            probe probe-gosu-date-preload --entrypoint gosu legacy-db-clock postgres date
+            probe probe-date-preload-shm-off -e FAKETIME_DISABLE_SHM=1 --entrypoint date legacy-db-clock
+            probe probe-xtrace-preload -e SHELLOPTS=xtrace -e POSTGRES_USER=api -e POSTGRES_DB=api -e POSTGRES_HOST_AUTH_METHOD=trust legacy-db-clock postgres
             start_db legacy-db-clock-nopreload -e LD_PRELOAD=
             wait_ready legacy-db-clock-nopreload || true
             docker logs legacy-db-clock-nopreload
