@@ -129,6 +129,8 @@ jobs:
           }
           start_db legacy-db-clock
           trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs legacy-db-clock; fi; docker rm -f -v legacy-db-clock' EXIT
+          probe probe-tick-reset --entrypoint bash legacy-db-clock -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
+          probe probe-tick-noreset --entrypoint env legacy-db-clock -u FAKETIME_DONT_RESET bash -c 'printf "%(%T)T\n" -1; sleep 3; printf "%(%T)T\n" -1'
           if ! wait_ready legacy-db-clock; then
             docker inspect --format 'status {{.State.Status}}, exit code {{.State.ExitCode}}, error {{.State.Error}}' legacy-db-clock || true
             docker top legacy-db-clock || true

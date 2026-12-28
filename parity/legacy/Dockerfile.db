@@ -9,7 +9,9 @@ RUN apt-get update \
  && ln -s "$(find /usr/lib -name libfaketime.so.1 | head -n 1)" /usr/local/lib/libfaketime.so.1 \
  && test -f /usr/local/lib/libfaketime.so.1
 
+# FAKETIME_DONT_RESET is set so the clock keeps running from the clock file's @ time, not frozen there.
 ENV LD_PRELOAD=/usr/local/lib/libfaketime.so.1 \
     FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now \
     FAKETIME_NO_CACHE=1 \
-    FAKETIME_DONT_FAKE_MONOTONIC=1
+    FAKETIME_DONT_FAKE_MONOTONIC=1 \
+    FAKETIME_DONT_RESET=1

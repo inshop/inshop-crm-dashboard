@@ -147,11 +147,12 @@ describe('the clock of the database image', () => {
     expect(dbDockerfile).toContain('test -f /usr/local/lib/libfaketime.so.1');
   });
 
-  it('preloads libfaketime and reads the timestamp file with no cache and no monotonic fake', () => {
+  it('preloads libfaketime, reads the timestamp file and keeps the clock running', () => {
     expect(dbDockerfile).toContain('LD_PRELOAD=/usr/local/lib/libfaketime.so.1');
     expect(dbDockerfile).toContain('FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now');
     expect(dbDockerfile).toContain('FAKETIME_NO_CACHE=1');
     expect(dbDockerfile).toContain('FAKETIME_DONT_FAKE_MONOTONIC=1');
+    expect(dbDockerfile).toContain('FAKETIME_DONT_RESET=1');
   });
 });
 
