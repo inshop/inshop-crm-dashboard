@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import prettier from 'prettier';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { withTree } from '../support/tree';
 
 // Each bad file is written into a temporary tree with the project's own configs, and the
@@ -64,80 +64,99 @@ async function judgeTree(root: string): Promise<Record<string, Verdict>> {
 }
 
 describe('lint and format refuse the bad code', { timeout: 300_000 }, () => {
-  let verdicts: Record<string, Verdict>;
+  // The tree is judged once, by the first test that needs it, under that test's timeout. The tests
+  // that follow await the same judgement, so the tree is linted once and removed after it.
+  let judgement: Promise<Record<string, Verdict>> | undefined;
+  const verdictsOf = (): Promise<Record<string, Verdict>> => {
+    judgement ??= withTree(FILES, judgeTree);
+    return judgement;
+  };
 
-  beforeAll(async () => {
-    verdicts = await withTree(FILES, judgeTree);
-  });
-
-  it('refuses a badly formatted file and accepts a formatted one', () => {
+  it('refuses a badly formatted file and accepts a formatted one', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/unformatted.ts'].formatted).toBe(false);
     expect(verdicts['src/clean.ts'].formatted).toBe(true);
   });
 
-  it('refuses a floating promise', () => {
+  it('refuses a floating promise', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/floating.ts'].rules).toContain('@typescript-eslint/no-floating-promises');
   });
 
-  it('refuses an any', () => {
+  it('refuses an any', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/any.ts'].rules).toContain('@typescript-eslint/no-explicit-any');
   });
 
-  it('refuses a file of 401 counted lines', () => {
+  it('refuses a file of 401 counted lines', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/long.ts'].rules).toContain('max-lines');
   });
 
-  it('refuses a function of complexity 21', () => {
+  it('refuses a function of complexity 21', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/complex.ts'].rules).toContain('complexity');
   });
 
-  it('refuses eval', () => {
+  it('refuses eval', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/eval.ts'].rules).toContain('no-eval');
   });
 
-  it('refuses a shell exec', () => {
+  it('refuses a shell exec', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/exec.ts'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses dangerouslySetInnerHTML', () => {
+  it('refuses dangerouslySetInnerHTML', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/html.tsx'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses dangerouslySetInnerHTML in a .jsx file', () => {
+  it('refuses dangerouslySetInnerHTML in a .jsx file', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/page.jsx'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses process.env outside the route', () => {
+  it('refuses process.env outside the route', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/env.ts'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses process.env in a .js file outside the route', () => {
+  it('refuses process.env in a .js file outside the route', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/env.js'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses process.env read with a string key', () => {
+  it('refuses process.env read with a string key', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/bracket-env.ts'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses fetch outside the route and the client', () => {
+  it('refuses fetch outside the route and the client', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/fetch.ts'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses fetch called through window', () => {
+  it('refuses fetch called through window', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/window-fetch.ts'].rules).toContain('no-restricted-syntax');
   });
 
-  it('refuses console in src', () => {
+  it('refuses console in src', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/console.ts'].rules).toContain('no-console');
   });
 
-  it('accepts the route that reads the settings and calls the API', () => {
+  it('accepts the route that reads the settings and calls the API', async () => {
+    const verdicts = await verdictsOf();
     const rules = verdicts['src/app/api/[...path]/route.ts'].rules;
     expect(rules).not.toContain('no-restricted-syntax');
     expect(rules).not.toContain('no-console');
   });
 
-  it('accepts a clean file', () => {
+  it('accepts a clean file', async () => {
+    const verdicts = await verdictsOf();
     expect(verdicts['src/clean.ts'].rules).toStrictEqual([]);
   });
 });

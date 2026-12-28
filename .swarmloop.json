@@ -475,24 +475,8 @@
         ]
       },
       {
-        "name": "user-create",
-        "path": "/user/create",
-        "sizes": [
-          { "width": 1440, "height": 900 },
-          { "width": 390, "height": 844 }
-        ]
-      },
-      {
         "name": "user-show",
         "path": "/user/1/show",
-        "sizes": [
-          { "width": 1440, "height": 900 },
-          { "width": 390, "height": 844 }
-        ]
-      },
-      {
-        "name": "user-update",
-        "path": "/user/1/update",
         "sizes": [
           { "width": 1440, "height": 900 },
           { "width": 390, "height": 844 }

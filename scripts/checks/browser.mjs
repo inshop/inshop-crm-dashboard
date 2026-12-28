@@ -22,6 +22,17 @@ export async function openVisitor(origin, cdpUrl) {
   return { visitor: playwrightVisitor(page, origin), close: () => browser.close() };
 }
 
+/**
+ * The address of one page of the admin: the path on the origin, with no doubled slash whether or not
+ * the origin ends in one.
+ * @param {string} origin
+ * @param {string} path
+ * @returns {string}
+ */
+export function pageAddress(origin, path) {
+  return new URL(path, origin).href;
+}
+
 function playwrightVisitor(page, origin) {
   return {
     async setClock(time) {
@@ -30,7 +41,7 @@ function playwrightVisitor(page, origin) {
     async open(path) {
       const api = watchApi(page);
       try {
-        const response = await page.goto(`${origin}${path}`);
+        const response = await page.goto(pageAddress(origin, path));
         await page.waitForLoadState('networkidle');
         return {
           status: response?.status() ?? 0,
