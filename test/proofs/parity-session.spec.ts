@@ -56,8 +56,9 @@ const SIGNED_OUT_AFTER: Recording = {
   requests: [],
   behaviour: [
     { step: 0, path: '/dashboard' },
-    { step: 1, path: '/' },
+    { step: 1, path: '/dashboard' },
     { step: 2, path: '/' },
+    { step: 3, path: '/' },
   ],
 };
 
@@ -138,8 +139,9 @@ describe('the session check of the old admin', () => {
       texts: ['Dashboard'],
       behaviour: [
         { step: 0, path: '/dashboard' },
-        { step: 1, path: '/' },
-        { step: 2, path: '/dashboard' },
+        { step: 1, path: '/dashboard' },
+        { step: 2, path: '/' },
+        { step: 3, path: '/dashboard' },
       ],
     };
 

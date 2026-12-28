@@ -14,6 +14,9 @@ const USER_CREATE = '/user/create';
 const SIGN_IN_TEXT = 'Sign in to start the session';
 // The sign-out control of the old admin's app bar: the power button.
 const SIGN_OUT_SELECTOR = 'button:has(.mdi-power)';
+// The deadline notice the dashboard opens after sign-in when tasks are due. Its scrim covers the app
+// bar, so a user closes it with its close icon before signing out.
+const NOTICE_CLOSE_SELECTOR = '.v-dialog--active .mdi-close';
 // The old API's languages list, which the demo user cannot read: the user form's one refused call.
 const LANGUAGES_PATH = '/languages';
 const WIDTH = 1440;
@@ -47,6 +50,7 @@ export async function checkSession({ recorder, services, now = clockNow() }) {
         user: DEMO,
         path: DASHBOARD,
         steps: [
+          { action: 'click', selector: NOTICE_CLOSE_SELECTOR },
           { action: 'click', selector: SIGN_OUT_SELECTOR },
           { action: 'open', value: DASHBOARD },
         ],
@@ -118,14 +122,16 @@ function demoDashboardProblems(recording, day) {
 }
 
 // Signed in, the sign-out control leaves the sign-in page, and the dashboard opened afterwards shows
-// the sign-in page again: the session is gone, not only the page.
+// the sign-in page again: the session is gone, not only the page. The notice is closed before the
+// sign-out, so the last two entries of the behaviour are those after the sign-out and after the open.
 /**
  * @param {Recording} recording
  * @returns {string[]}
  */
 function signedOutAfterProblems(recording) {
   const problems = [];
-  const [, afterSignOut, afterOpen] = recording.behaviour;
+  const afterSignOut = recording.behaviour.at(-2);
+  const afterOpen = recording.behaviour.at(-1);
   if (afterSignOut.path !== SIGN_IN_PATH) {
     problems.push(`the sign-out left the page at ${afterSignOut.path}, not ${SIGN_IN_PATH}`);
   }
