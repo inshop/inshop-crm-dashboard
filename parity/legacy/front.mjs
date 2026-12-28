@@ -10,7 +10,7 @@ import { frontOf } from '../settings.mjs';
 
 // The cookies the old admin keeps its session in (store/auth.js), which it reads on the server
 // (store/index.js, nuxtServerInit).
-const SESSION_COOKIES = ['t', 'rt', 'roles'];
+export const SESSION_COOKIES = ['t', 'rt', 'roles'];
 const SIGN_IN_PAGE = '/';
 const API_PROXY = '/api/proxy/';
 
