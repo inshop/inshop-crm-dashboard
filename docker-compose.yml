@@ -109,13 +109,18 @@ services:
   # pinned commit. Started only with `docker compose --profile legacy up --wait`; a plain up
   # leaves them out.
   legacy-db:
-    image: postgres:13
+    build:
+      context: parity/legacy
+      dockerfile: Dockerfile.db
     profiles: ['legacy']
     environment:
       POSTGRES_USER: api
       POSTGRES_DB: api
       POSTGRES_HOST_AUTH_METHOD: trust
+      # The fixed clock of the database, read by libfaketime; it overrides the image's own path.
+      FAKETIME_TIMESTAMP_FILE: /parity/clock/now
     volumes:
+      - ./parity/legacy/clock:/parity/clock:ro
       # The first start loads the fixed data in the order of the names: the snapshot, then the label.
       - ./parity/snapshot.sql:/docker-entrypoint-initdb.d/10-snapshot.sql:ro
       - ./parity/legacy/label.sql:/docker-entrypoint-initdb.d/20-label.sql:ro

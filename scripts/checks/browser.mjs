@@ -15,11 +15,17 @@ const VIEWPORTS = {
   1440: { width: 1440, height: 900 },
   390: { width: 390, height: 844 },
 };
+// The dashboard's statistics call, and the rows of its chart that the day of the chart is read from.
+const STATISTICS_PATH = '/users/dashboard';
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /**
- * @typedef {{ action: 'click' | 'fill' | 'press', selector: string, value?: string }} Step
+ * @typedef {{ action: 'open', value: string }} OpenStep
+ * @typedef {{ action: 'click' | 'fill' | 'press', selector: string, value?: string }} ActionStep
+ * @typedef {OpenStep | ActionStep} Step
  * @typedef {{ login: string, password: string }} User
- * @typedef {{ path: string, user?: User, steps: Step[], width: number, time: Date }} Scenario
- * @typedef {{ screenshot: Buffer, texts: string[], requests: object[], behaviour: Array<{ step: number, path: string }> }} Recording
+ * @typedef {{ path: string, user?: User, steps: Step[], width: number, time: Date, readChart?: boolean }} Scenario
+ * @typedef {{ screenshot: Buffer, texts: string[], requests: object[], behaviour: Array<{ step: number, path: string }>, signedInPath?: string, chartLastDay?: string }} Recording
+ * @typedef {{ 'hydra:member'?: Array<{ clients_30?: Array<{ name?: string }> }> }} Statistics
  */
 
 /**
@@ -117,7 +123,9 @@ function playwrightVisitor(page, origin) {
 }
 
 // Records one scenario at one width: signs in when it has a user, then opens its path and runs its
-// steps. The API calls are those after the sign-in, and the context is closed whatever happens.
+// steps. The API calls are those after the sign-in, and the context is closed whatever happens. A
+// signed-in scenario also gives the path its sign-in landed on; a scenario that reads the chart also
+// gives the chart's last day, from the statistics its page loaded.
 /**
  * @param {import('playwright').Browser} browser
  * @param {string} origin
@@ -132,14 +140,16 @@ async function recordScenario(browser, origin, apiPrefix, scenario) {
     const tracker = trackRequests(page);
     const visitor = playwrightVisitor(page, origin);
     await visitor.setClock(scenario.time);
-    if (scenario.user !== undefined) {
-      await signInAs(page, origin, visitor, scenario.user, tracker);
-    }
+    const signedInPath =
+      scenario.user === undefined
+        ? undefined
+        : await signInAs(page, origin, visitor, scenario.user, tracker);
     const api = watchApi(page, { prefix: apiPrefix, payload: true });
+    const statistics = scenario.readChart ? watchStatistics(page) : undefined;
     await openPath(page, origin, scenario.path, tracker);
     const behaviour = [{ step: 0, path: pathOf(page.url()) }];
     for (const [index, step] of scenario.steps.entries()) {
-      await runStep(page, step, tracker);
+      await runStep(page, origin, step, tracker);
       behaviour.push({ step: index + 1, path: pathOf(page.url()) });
     }
     return {
@@ -147,10 +157,38 @@ async function recordScenario(browser, origin, apiPrefix, scenario) {
       texts: await visibleTexts(page),
       requests: api.calls(),
       behaviour,
+      ...(signedInPath === undefined ? {} : { signedInPath }),
+      ...(statistics === undefined ? {} : { chartLastDay: await statistics() }),
     };
   } finally {
     await context.close();
   }
+}
+
+// Keeps the last statistics response of the page, and gives back the chart's last day from its body
+// when asked. The body is read after the page has settled, so the response has finished.
+function watchStatistics(page) {
+  let response;
+  page.on('response', (found) => {
+    if (pathOf(found.url()).endsWith(STATISTICS_PATH)) {
+      response = found;
+    }
+  });
+  return async () => {
+    const body = response === undefined ? undefined : await response.json().catch(() => undefined);
+    return chartLastDay(body);
+  };
+}
+
+/**
+ * The last day of the dashboard chart: the name of the last row of its statistics, which the chart
+ * draws in order, as a 'YYYY-MM-DD' day. Gives back nothing when the statistics hold no such row.
+ * @param {Statistics | undefined} statistics the body of the statistics response
+ * @returns {string | undefined}
+ */
+export function chartLastDay(statistics) {
+  const name = statistics?.['hydra:member']?.[0]?.clients_30?.at(-1)?.name;
+  return name !== undefined && DAY_PATTERN.test(name) ? name : undefined;
 }
 
 function viewportOf(width) {
@@ -162,7 +200,8 @@ function viewportOf(width) {
 }
 
 // Opens the sign-in page signed out and signs in through its form. A sign-in that stays on the sign-in
-// page fails the scenario, so no recording starts signed out by mistake.
+// page fails the scenario, so no recording starts signed out by mistake. Gives back the path the
+// sign-in landed on.
 async function signInAs(page, origin, visitor, user, tracker) {
   await openPath(page, origin, SIGN_IN_PATH, tracker);
   const { path } = await visitor.signIn(user);
@@ -171,6 +210,7 @@ async function signInAs(page, origin, visitor, user, tracker) {
   if (path === SIGN_IN_PATH) {
     throw new Error(`the sign-in as ${user.login} stayed on the sign-in page`);
   }
+  return path;
 }
 
 async function openPath(page, origin, path, tracker) {
@@ -178,18 +218,23 @@ async function openPath(page, origin, path, tracker) {
   await settle(page, tracker);
 }
 
-// Runs one step of a scenario on the element its selector names, then waits until the requests the
-// action started have finished.
-async function runStep(page, { action, selector, value }, tracker) {
-  const element = page.locator(selector);
-  if (action === 'click') {
+// Runs one step of a scenario: an open goes to its path in the same context, and any other action
+// runs on the element its selector names. Then it waits until the requests the step started have
+// finished.
+async function runStep(page, origin, step, tracker) {
+  if (step.action === 'open') {
+    await openPath(page, origin, step.value, tracker);
+    return;
+  }
+  const element = page.locator(step.selector);
+  if (step.action === 'click') {
     await element.click();
-  } else if (action === 'fill') {
-    await element.fill(value);
-  } else if (action === 'press') {
-    await element.press(value);
+  } else if (step.action === 'fill') {
+    await element.fill(step.value);
+  } else if (step.action === 'press') {
+    await element.press(step.value);
   } else {
-    throw new Error(`no such step action: ${action}`);
+    throw new Error(`no such step action: ${step.action}`);
   }
   await settle(page, tracker);
 }

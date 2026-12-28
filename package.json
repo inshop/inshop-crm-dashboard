@@ -23,6 +23,7 @@
     "audit": "node scripts/checks/audit.mjs",
     "smoke": "node scripts/checks/smoke.mjs",
     "legacy-smoke": "node scripts/checks/legacy-smoke.mjs",
+    "legacy-recording": "node scripts/checks/parity-session.mjs",
     "parity": "node parity/recording/run.mjs"
   },
   "dependencies": {

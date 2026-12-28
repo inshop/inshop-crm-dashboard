@@ -15,6 +15,7 @@ const SIGNED_IN_PATH = '/dashboard';
 const DAY_COMMANDS = [
   ['legacy-php', ['php', '-r', 'echo date("Y-m-d");']],
   ['legacy-admin', ['node', '-e', 'process.stdout.write(new Date().toISOString().slice(0, 10))']],
+  ['legacy-db', ['psql', '-U', 'api', '-d', 'api', '-tAc', 'select current_date']],
 ];
 // The user forms load the list of languages, which the demo user cannot read: the old API answers
 // 403 to that one call, on these two pages, and that refusal is the old behaviour.

@@ -1,10 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chartLastDay,
   pageAddress,
   sessionCookieNames,
   tokenClaims,
   watchApi,
 } from '../../scripts/checks/browser.mjs';
+
+// The dashboard's chart is drawn from the rows of its statistics in order, and its last day is the
+// name of the last row. The rows of the old API end on the database's current day.
+describe('the last day of the dashboard chart', () => {
+  const statistics = (names: string[]) => ({
+    'hydra:member': [
+      {
+        clients_30: names.map((name, index) => ({ name, cnt: index })),
+        events_30: [],
+      },
+    ],
+  });
+
+  it('gives the day of the last row of the statistics, as the chart draws it', () => {
+    expect(chartLastDay(statistics(['2026-11-29', '2026-12-27', '2026-12-28']))).toBe('2026-12-28');
+  });
+
+  it('gives nothing when the statistics hold no row', () => {
+    expect(chartLastDay(statistics([]))).toBeUndefined();
+    expect(chartLastDay({ 'hydra:member': [] })).toBeUndefined();
+    expect(chartLastDay(undefined)).toBeUndefined();
+  });
+
+  it('gives nothing when the last row is not a day', () => {
+    expect(chartLastDay(statistics(['2026-12-28', 'today']))).toBeUndefined();
+  });
+});
 
 // The browser visitor opens each page at the admin's address plus the page's path. An address that
 // ends in a slash must not give a doubled one: the front cannot read a path of "//" and answers 502.

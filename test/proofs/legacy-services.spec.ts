@@ -184,6 +184,23 @@ describe('the legacy services of the compose file', () => {
     },
   );
 
+  it('builds legacy-db from Dockerfile.db, not from a postgres image', () => {
+    const block = legacy.get('legacy-db') ?? '';
+    expect(block).toContain('context: parity/legacy');
+    expect(block).toContain('dockerfile: Dockerfile.db');
+    expect(block).not.toMatch(/^ {4}image:/m);
+  });
+
+  it('gives legacy-db the clock file read-only at /parity/clock and points libfaketime at it', () => {
+    const block = legacy.get('legacy-db') ?? '';
+    expect(block).toContain('./parity/legacy/clock:/parity/clock:ro');
+    expect(block).toContain('FAKETIME_TIMESTAMP_FILE: /parity/clock/now');
+  });
+
+  it('keeps legacy-db off a user key, so the server runs as postgres from its first process', () => {
+    expect(legacy.get('legacy-db') ?? '').not.toMatch(/^ {4}user:/m);
+  });
+
   it('loads the snapshot and the label at the first start of legacy-db', () => {
     const block = legacy.get('legacy-db') ?? '';
     expect(block).toContain('./parity/snapshot.sql:/docker-entrypoint-initdb.d/10-snapshot.sql:ro');
