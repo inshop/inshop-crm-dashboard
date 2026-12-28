@@ -35,6 +35,14 @@ interface Config {
 }
 const config = JSON.parse(read('.swarmloop.json')) as Config;
 
+// The pages of the smoke check that the screens do not picture, each with its reason. The renderer
+// fails a page whose call is refused, and the old API refuses the languages list on both user forms;
+// legacy-smoke still opens them and expects exactly that refusal.
+const UNPICTURABLE: Record<string, string> = {
+  'user-create': 'the languages call answers 403 and the renderer fails the page',
+  'user-update': 'the languages call answers 403 and the renderer fails the page',
+};
+
 // The text of each service of the compose file, by its name: the keys under `services:` only.
 function serviceBlocks(text: string): Map<string, string> {
   const blocks = new Map<string, string>();
@@ -180,10 +188,23 @@ describe('the services and screens of .swarmloop.json', () => {
     expect(config.screens.schemes).toStrictEqual(['light']);
   });
 
-  it('names the same pages as the smoke check, by name and path', () => {
+  it('names the same pages as the smoke check, by name and path, except the named unpicturable ones', () => {
+    // Every page of the smoke check is a screen, except the named pages that cannot be pictured. A
+    // page missing from the screens, or a named page still in them, is a difference here.
+    const pictured = PAGES.filter((page) => !(page.name in UNPICTURABLE));
     expect(
       config.screens.pages.map((page) => ({ name: page.name, path: page.path })),
-    ).toStrictEqual(PAGES.map((page) => ({ name: page.name, path: page.path })));
+    ).toStrictEqual(pictured.map((page) => ({ name: page.name, path: page.path })));
+  });
+
+  it('gives a reason for each page that cannot be pictured, and names only smoke check pages', () => {
+    for (const [name, reason] of Object.entries(UNPICTURABLE)) {
+      expect(
+        PAGES.some((page) => page.name === name),
+        name,
+      ).toBe(true);
+      expect(reason, name).not.toBe('');
+    }
   });
 
   it('names each page with a lowercase slug, as the screens format requires', () => {

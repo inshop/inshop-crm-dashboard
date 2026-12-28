@@ -83,6 +83,8 @@ The commands are in `package.json` and listed in `.swarmloop.json`. `node script
 runs every listed check, in order, as CI does, except the `legacy-*` checks. They need the old
 system's services, which a plain up does not start. Run them with
 `docker compose --profile legacy up --wait legacy-admin legacy-mail`, then `npm run legacy-smoke`.
+It takes about 100 to 130 s, measured in the run's checks step, including the start of the old
+system's services; the check reports no time per step.
 The browser they open is the run's renderer when `SWARMLOOP_CDP_URL` is set, and otherwise a
 Chromium of its own (`npx playwright install chromium`). The CI `legacy` job runs them twice, from
 clean. Every check of `.swarmloop.json` runs in some CI job: `test/proofs/ci.spec.ts` fails when one
