@@ -495,7 +495,13 @@
     { "name": "unused", "run": "npm run unused", "services": [] },
     { "name": "secrets", "run": "npm run secrets", "services": [] },
     { "name": "smoke", "run": "npm run build && npm run smoke", "services": [] },
-    { "name": "legacy-smoke", "run": "npm run legacy-smoke", "browser": true }
+    { "name": "legacy-smoke", "run": "npm run legacy-smoke", "browser": true },
+    {
+      "name": "legacy-recording",
+      "run": "npm run legacy-recording",
+      "browser": true,
+      "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"]
+    }
   ],
   "architecture": {
     "version": 1,

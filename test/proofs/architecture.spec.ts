@@ -19,6 +19,7 @@ const PROOFS: Record<string, string> = {
   secrets: 'test/proofs/supply-chain.spec.ts',
   smoke: 'test/proofs/running.spec.ts',
   'legacy-smoke': 'test/proofs/legacy-smoke.spec.ts',
+  'legacy-recording': 'test/proofs/parity-session.spec.ts',
 };
 
 interface Rule {

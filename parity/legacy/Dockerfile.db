@@ -1,6 +1,6 @@
 # The old database (PostgreSQL 13 of inshop-crm-api) with a fixed clock. The server preloads the
-# distribution's libfaketime, which reads the clock file at /swarmloop/clock/now. docker-compose.yml
-# does not build this image yet, so legacy-db still runs the plain postgres image.
+# distribution's libfaketime, which reads the clock file named by FAKETIME_TIMESTAMP_FILE. docker-compose.yml
+# builds this image for legacy-db and sets that file to /parity/clock/now, read-only from parity/legacy/clock.
 FROM postgres:13
 
 RUN apt-get update \
