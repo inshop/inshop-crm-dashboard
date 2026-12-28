@@ -154,6 +154,10 @@ describe('the clock of the database image', () => {
     expect(dbDockerfile).toContain('FAKETIME_DONT_FAKE_MONOTONIC=1');
     expect(dbDockerfile).not.toContain('FAKETIME_DONT_RESET');
   });
+
+  it('runs the server as postgres, not through the root entrypoint that the preloaded semaphore blocks', () => {
+    expect(dbDockerfile).toMatch(/^USER postgres$/m);
+  });
 });
 
 describe('the legacy services of the compose file', () => {
