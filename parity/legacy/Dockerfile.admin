@@ -1,0 +1,47 @@
+# The old admin (inshop-crm-admin, Nuxt 2) at the commit pinned in legacy-pins.json, on the Node.js
+# version of its own Dockerfile. Its source is the `legacy` stage, which fetches the pinned commit.
+# Compose and CI replace that stage with their `legacy` build context (the same commit by default,
+# or the CI checkout through LEGACY_ADMIN_SOURCE), so the stage serves only a build without that
+# context. The fixed clock is libfaketime from the libfaketime stage, which reads the clock file that
+# compose mounts.
+
+# Fetches the pinned commit and drops its git data, so the source needs no git from the build context.
+FROM node:10 AS fetch
+WORKDIR /src
+RUN git init --quiet . \
+ && git fetch --depth 1 https://github.com/inshopgroup/inshop-crm-admin.git bc135443b13e096dbef917e8562cf325d5e99009 \
+ && git checkout --quiet FETCH_HEAD \
+ && rm -rf .git
+
+FROM scratch AS legacy
+COPY --from=fetch /src /
+
+# libfaketime v0.9.8, built from source on this node:10 base. v0.9.10 does not compile here: its
+# libfaketime.c has conflicting types for gettimeofday, an error. v0.9.8 builds with its Makefile as it
+# is, and its library reads FAKETIME_TIMESTAMP_FILE, which the clock needs.
+FROM node:10 AS libfaketime
+RUN git clone --depth 1 --branch v0.9.8 https://github.com/wolfcw/libfaketime.git /src \
+ && make -C /src/src libfaketime.so.1
+
+FROM node:10
+COPY --from=libfaketime /src/src/libfaketime.so.1 /usr/local/lib/libfaketime.so.1
+
+WORKDIR /var/www
+# nuxt.config.js reads these when it loads, so they are set before the build.
+ENV NUXT_ENV_API_URL=/api/proxy \
+    NUXT_ENV_API_PROXY_URL=http://legacy-web
+COPY --from=legacy . /var/www
+RUN cp .env.dist .env \
+ && yarn install --frozen-lockfile \
+ && yarn build
+
+# Set after the build, so the build runs without the fixed clock.
+ENV HOST=0.0.0.0 \
+    PORT=3000 \
+    LD_PRELOAD=/usr/local/lib/libfaketime.so.1 \
+    FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now \
+    FAKETIME_NO_CACHE=1 \
+    FAKETIME_DONT_FAKE_MONOTONIC=1
+
+EXPOSE 3000
+CMD ["yarn", "start"]

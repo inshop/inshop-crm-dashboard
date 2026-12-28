@@ -1,0 +1,147 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { clockNow } from '../../parity/clock.mjs';
+import { PAGES } from '../../parity/pages.mjs';
+import { baseUrl, servicesUrl, targetOf } from '../../parity/settings.mjs';
+import { restoreSnapshot } from '../../parity/snapshot.mjs';
+import { type Fake, startFake } from '../support/legacy';
+
+// The harness reads its settings from the environment it is given, and reaches the services only
+// through the services call. A fake answers that call, so the restore is proven with no service.
+const ROOT = resolve(import.meta.dirname, '../..');
+const SNAPSHOT = resolve(ROOT, 'parity/snapshot.sql');
+const LABEL = resolve(ROOT, 'parity/legacy/label.sql');
+const SERVICES = 'SWARMLOOP_SERVICES_URL';
+
+interface Request {
+  service: string;
+  args: string[];
+  input?: string;
+}
+
+let saved: string | undefined;
+let fakes: Fake[] = [];
+
+beforeEach(() => {
+  saved = process.env[SERVICES];
+});
+
+afterEach(async () => {
+  await Promise.all(fakes.map((fake) => fake.close()));
+  fakes = [];
+  if (saved === undefined) {
+    delete process.env.SWARMLOOP_SERVICES_URL;
+  } else {
+    process.env[SERVICES] = saved;
+  }
+});
+
+async function serve(handler: Parameters<typeof startFake>[0]): Promise<Fake> {
+  const fake = await startFake(handler);
+  fakes.push(fake);
+  return fake;
+}
+
+describe('the target and address setting', () => {
+  it('takes the legacy target and the old admin at its published port by default', () => {
+    expect(targetOf({})).toBe('legacy');
+    expect(baseUrl({})).toBe('http://127.0.0.1:8081');
+  });
+
+  it('takes the address of the run for the legacy target', () => {
+    expect(baseUrl({ SWARMLOOP_APP_URL: 'http://legacy-admin:3000' })).toBe(
+      'http://legacy-admin:3000',
+    );
+  });
+
+  it('takes PARITY_URL over the address of the run', () => {
+    const env = { PARITY_URL: 'http://127.0.0.1:1234', SWARMLOOP_APP_URL: 'http://legacy-admin' };
+    expect(baseUrl(env)).toBe('http://127.0.0.1:1234');
+  });
+
+  it('refuses any other target', () => {
+    expect(() => targetOf({ PARITY_TARGET: 'staging' })).toThrow(
+      'PARITY_TARGET must be legacy or new',
+    );
+    expect(() => baseUrl({ PARITY_TARGET: 'staging' })).toThrow(
+      'PARITY_TARGET must be legacy or new',
+    );
+  });
+
+  it('refuses the new target without PARITY_URL, even with the address of the run', () => {
+    expect(() => baseUrl({ PARITY_TARGET: 'new', SWARMLOOP_APP_URL: 'http://x' })).toThrow(
+      'needs PARITY_URL',
+    );
+  });
+
+  it('reaches the new target at PARITY_URL', () => {
+    const env = { PARITY_TARGET: 'new', PARITY_URL: 'http://127.0.0.1:3000' };
+    expect(targetOf(env)).toBe('new');
+    expect(baseUrl(env)).toBe('http://127.0.0.1:3000');
+  });
+
+  it('has no services call in CI, and takes the call of a run from its variable', () => {
+    expect(servicesUrl({})).toBeUndefined();
+    expect(servicesUrl({ SWARMLOOP_SERVICES_URL: 'http://services' })).toBe('http://services');
+  });
+});
+
+describe('clockNow', () => {
+  it('returns the fixed time of the clock file', () => {
+    expect(clockNow().toISOString()).toBe('2026-01-15T12:00:00.000Z');
+  });
+});
+
+describe('the pages', () => {
+  it('lists 60 pages with unique names, the sign-in page first', () => {
+    const names = PAGES.map((page) => page.name);
+    expect(names).toHaveLength(60);
+    expect(new Set(names).size).toBe(60);
+    expect(PAGES[0]).toStrictEqual({ name: 'sign-in', path: '/' });
+  });
+});
+
+describe('restoreSnapshot', () => {
+  it('drops and creates the database, then sends the snapshot and then the label', async () => {
+    const fake = await serve(() => ({
+      body: { stdout: '', stderr: '', exitCode: 0, timedOut: false },
+    }));
+    process.env[SERVICES] = fake.url;
+
+    await restoreSnapshot();
+
+    const requests = fake.exchanges.map((exchange) => exchange.body as Request);
+    expect(requests).toHaveLength(4);
+    expect(requests.every((request) => request.service === 'legacy-db')).toBe(true);
+    expect(requests[0].args).toStrictEqual([
+      'dropdb',
+      '--force',
+      '--if-exists',
+      '-U',
+      'api',
+      'api',
+    ]);
+    expect(requests[1].args).toStrictEqual(['createdb', '-U', 'api', 'api']);
+    expect(requests[2].input).toBe(readFileSync(SNAPSHOT, 'utf8'));
+    expect(requests[3].input).toBe(readFileSync(LABEL, 'utf8'));
+  });
+
+  it('fails with the error output of a command that exits non-zero', async () => {
+    const fake = await serve((exchange) => {
+      const { args } = exchange.body as Request;
+      const failing = args[0] === 'psql';
+      return {
+        body: {
+          stdout: '',
+          stderr: failing ? 'boom' : '',
+          exitCode: failing ? 3 : 0,
+          timedOut: false,
+        },
+      };
+    });
+    process.env[SERVICES] = fake.url;
+
+    await expect(restoreSnapshot()).rejects.toThrow('psql exited 3: boom');
+  });
+});

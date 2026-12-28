@@ -8,7 +8,13 @@
     "eslint.config.mjs",
     ".dependency-cruiser.cjs"
   ],
-  "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "scripts/**/*.mjs", "*.{ts,mjs,cjs}"],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "test/**/*.ts",
+    "scripts/**/*.mjs",
+    "parity/**/*.mjs",
+    "*.{ts,mjs,cjs}"
+  ],
   "ignoreDependencies": [
     "@emotion/react",
     "@emotion/styled",

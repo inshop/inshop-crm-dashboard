@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { checksToRun, needsServices } from '../../scripts/checks/all.mjs';
+import { jobBlock, stepsOf } from '../support/workflow';
+
+// Every declared check runs in some CI job: either its own step with its exact command, or the
+// all.mjs step, which runs the checks that need no services. The checks and the workflow are read
+// from the repository, and the cases edit a copy of the workflow text.
+const ROOT = resolve(import.meta.dirname, '../..');
+const ALL = 'scripts/checks/all.mjs';
+const SMOKE_STEP = 'run: npm run legacy-smoke';
+const LISTENER_CONDITION = "if: failure() && steps.domain.outcome == 'failure'";
+
+interface Check {
+  name: string;
+  run: string;
+}
+
+function unrunChecks(checks: Check[], workflow: string): string[] {
+  const commands = new Set(
+    [...workflow.matchAll(/^\s*run:\s*(.+?)\s*$/gm)].map((match) => match[1]),
+  );
+  const viaAll = workflow.includes(ALL)
+    ? new Set<string>(checksToRun(checks).map((check: Check) => check.name))
+    : new Set<string>();
+  return checks
+    .filter((check) => !commands.has(check.run) && !viaAll.has(check.name))
+    .map((check) => check.name);
+}
+
+// The step of the compose job that contains the text.
+function composeStep(workflow: string, text: string): string {
+  return stepsOf(jobBlock(workflow, 'compose')).find((step) => step.includes(text)) ?? '';
+}
+
+// The listener step runs only after a failed domain start.
+function listenerIsConditional(workflow: string): boolean {
+  return composeStep(workflow, 'Print what listens').includes(LISTENER_CONDITION);
+}
+
+const config = JSON.parse(readFileSync(resolve(ROOT, '.swarmloop.json'), 'utf8')) as {
+  checks: Check[];
+};
+const checks = config.checks;
+const workflow = readFileSync(resolve(ROOT, '.github/workflows/ci.yml'), 'utf8');
+const override = readFileSync(resolve(ROOT, '.github/compose.domain-test.yaml'), 'utf8');
+const compose = readFileSync(resolve(ROOT, 'docker-compose.yml'), 'utf8');
+
+describe('the CI jobs run every declared check', () => {
+  it('names no check that no CI job runs', () => {
+    expect(unrunChecks(checks, workflow)).toStrictEqual([]);
+  });
+
+  it('names legacy-smoke when its steps are removed', () => {
+    const without = workflow.replaceAll(SMOKE_STEP, '');
+    expect(unrunChecks(checks, without)).toStrictEqual(['legacy-smoke']);
+  });
+
+  it('names the checks that all.mjs runs when its step is removed', () => {
+    const without = workflow.replace(ALL, '');
+    const expected = checksToRun(checks).map((check: Check) => check.name);
+    expect(unrunChecks(checks, without)).toStrictEqual(expected);
+  });
+
+  it('leaves out only the legacy checks, which need the services', () => {
+    const needing = checks.filter(needsServices).map((check) => check.name);
+    expect(needing).toStrictEqual(['legacy-smoke']);
+    expect(checksToRun(checks).map((check) => check.name)).not.toContain('legacy-smoke');
+  });
+
+  it('drops a legacy check from checksToRun and keeps the others', () => {
+    const declared = [
+      { name: 'lint', run: 'npm run lint' },
+      { name: 'legacy-smoke', run: 'npm run legacy-smoke' },
+    ];
+    expect(checksToRun(declared)).toStrictEqual([{ name: 'lint', run: 'npm run lint' }]);
+  });
+
+  it('runs the smoke twice in the legacy job', () => {
+    const legacy = jobBlock(workflow, 'legacy');
+    expect(legacy.match(/run: npm run legacy-smoke/g)?.length).toBe(2);
+  });
+});
+
+describe('the domain test on free loopback ports', () => {
+  it('publishes only loopback ports for traefik, in place of the base ports', () => {
+    expect(override).toContain('ports: !override');
+    expect(override).toContain("- '127.0.0.1::80'");
+    expect(override).toContain("- '127.0.0.1::443'");
+  });
+
+  it('keeps the base ports 80 and 443 in docker-compose.yml', () => {
+    expect(compose).toContain("- '80:80'");
+    expect(compose).toContain("- '443:443'");
+  });
+
+  it('checks each route on the published port, with the same URLs', () => {
+    const step = composeStep(workflow, 'Check each route of the domain profile');
+    expect(step).toContain('--profile domain port traefik "$1"');
+    expect(step).toContain('https_port=$(traefik_port 443)');
+    expect(step).toContain('http_port=$(traefik_port 80)');
+    expect(step).toContain('--connect-to "test.inshop.test:443:$https_port"');
+    expect(step).toContain('--connect-to "test.inshop.test:80:$http_port"');
+    expect(step).toContain('https://test.inshop.test/');
+    expect(step).toContain('http://test.inshop.test/');
+    expect(step).not.toContain('--resolve');
+  });
+
+  it('prints the listeners only after a failed domain start, following that start', () => {
+    const steps = stepsOf(jobBlock(workflow, 'compose'));
+    const start = steps.findIndex((step) => step.includes('id: domain'));
+    const listener = steps.findIndex((step) => step.includes('Print what listens'));
+    expect(start).toBeGreaterThan(-1);
+    expect(listener).toBeGreaterThan(start);
+    expect(listenerIsConditional(workflow)).toBe(true);
+  });
+
+  it('refuses a listener step with no condition', () => {
+    const without = workflow.replace(LISTENER_CONDITION, '');
+    expect(listenerIsConditional(without)).toBe(false);
+  });
+
+  it('keeps the start and the restart of the compose job', () => {
+    const job = jobBlock(workflow, 'compose');
+    expect(job).toContain('run: docker compose up --wait');
+    expect(job).toContain('docker compose down\n          docker compose up --wait');
+  });
+});

@@ -105,7 +105,112 @@ services:
       dashboard:
         condition: service_healthy
 
+  # The old system: the API at the commit pinned in legacy-pins.json, and the old admin at its
+  # pinned commit. Started only with `docker compose --profile legacy up --wait`; a plain up
+  # leaves them out.
+  legacy-db:
+    image: postgres:13
+    profiles: ['legacy']
+    environment:
+      POSTGRES_USER: api
+      POSTGRES_DB: api
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      # The first start loads the fixed data in the order of the names: the snapshot, then the label.
+      - ./parity/snapshot.sql:/docker-entrypoint-initdb.d/10-snapshot.sql:ro
+      - ./parity/legacy/label.sql:/docker-entrypoint-initdb.d/20-label.sql:ro
+    # The initial load serves the socket only, so this TCP check passes after the load.
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U api -d api']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  legacy-php:
+    build:
+      context: parity/legacy
+      dockerfile: Dockerfile.php-fpm
+      additional_contexts:
+        legacy: ${LEGACY_SOURCE:-https://github.com/inshopgroup/inshop-crm-api.git#052966f5f2fdb89024fcdb857c9e3ed46d5cab68}
+    profiles: ['legacy']
+    volumes:
+      - ./parity/legacy/clock:/swarmloop/clock:ro
+      # The public files, with the bundle assets that start.sh installs, shared with legacy-web.
+      - legacy-public:/var/www/public
+    depends_on:
+      legacy-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  legacy-web:
+    image: nginx:1.27-alpine
+    profiles: ['legacy']
+    volumes:
+      - ./parity/legacy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - legacy-public:/var/www/public:ro
+    ports:
+      - '127.0.0.1:8080:80'
+    depends_on:
+      legacy-php:
+        condition: service_healthy
+    # A path no route matches: the app answers 404 with its own Cache-Control header, which
+    # the web server's 404 lacks. curl -D - prints the response headers whatever the status,
+    # so both the status line and the header are read.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl -s -D - -o /dev/null http://127.0.0.1/__health | tr -d ''\r\n'' | grep -q ''HTTP/1.1 404.*Cache-Control: no-cache, private'''
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  legacy-mail:
+    image: axllent/mailpit:v1.22.3
+    profiles: ['legacy']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # The old admin at the commit pinned in legacy-pins.json. Its API proxy goes to legacy-web,
+  # and its clock is the fixed one of the clock file, through libfaketime in its image.
+  legacy-admin:
+    build:
+      context: parity/legacy
+      dockerfile: Dockerfile.admin
+      additional_contexts:
+        legacy: ${LEGACY_ADMIN_SOURCE:-https://github.com/inshopgroup/inshop-crm-admin.git#bc135443b13e096dbef917e8562cf325d5e99009}
+    profiles: ['legacy']
+    volumes:
+      - ./parity/legacy/clock:/swarmloop/clock:ro
+    ports:
+      - '127.0.0.1:8081:3000'
+    depends_on:
+      legacy-web:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/', (r) => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
 volumes:
   postgres-data:
   database-secret:
   letsencrypt:
+  legacy-public:

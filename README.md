@@ -39,6 +39,7 @@ npm run unused      # unused files and exports
 npm run secrets     # secretlint, and the lockfile
 npm run audit       # high and critical holes that have a fix
 npm run smoke       # the built server started as the image starts it
+npm run legacy-smoke  # the old admin's pages, with the legacy services up (see below)
 ```
 
-`node scripts/checks/all.mjs` runs every check listed in `.swarmloop.json`, in order, as CI does. It does not run `npm run audit`: CI runs the audit as its own blocking step, because the audit needs a network and a run's checks step has none.
+`node scripts/checks/all.mjs` runs every check listed in `.swarmloop.json`, in order, as CI does, except the `legacy-*` checks. They need the old system's services: `docker compose --profile legacy up --wait legacy-admin legacy-mail`, then `npm run legacy-smoke`. It does not run `npm run audit`: CI runs the audit as its own blocking step, because the audit needs a network and a run's checks step has none.

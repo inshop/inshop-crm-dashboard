@@ -21,7 +21,8 @@
     "unused": "knip",
     "secrets": "node scripts/checks/secrets.mjs .",
     "audit": "node scripts/checks/audit.mjs",
-    "smoke": "node scripts/checks/smoke.mjs"
+    "smoke": "node scripts/checks/smoke.mjs",
+    "legacy-smoke": "node scripts/checks/legacy-smoke.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -42,6 +43,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.6.0",
     "knip": "^6.58.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "secretlint": "^15.4.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
