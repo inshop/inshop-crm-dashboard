@@ -4,4 +4,5 @@ coverage
 .proof-tmp
 package-lock.json
 next-env.d.ts
+parity/screens/*/records
 *.md

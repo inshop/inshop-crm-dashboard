@@ -5,7 +5,7 @@ import { baseUrl, cdpUrl, DEMO } from '../../parity/settings.mjs';
 import { runIn } from '../../parity/services.mjs';
 import { restoreSnapshot } from '../../parity/snapshot.mjs';
 import { openVisitor } from './browser.mjs';
-import { finish, runIfMain } from './cli.mjs';
+import { finish, messageOf, runIfMain } from './cli.mjs';
 
 // The smoke check of the old admin: from the fixed data, the old API's services report the fixed
 // day, and every page of the admin answers, the sign-in page signed out and the others signed in.
@@ -209,10 +209,6 @@ function sameCall(call, other) {
 
 function callLabel(call) {
   return `${call.method} ${call.path}`;
-}
-
-function messageOf(error) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 runIfMain(import.meta.url, async () => {

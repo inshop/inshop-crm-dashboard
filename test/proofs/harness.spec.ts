@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clockNow } from '../../parity/clock.mjs';
 import { PAGES } from '../../parity/pages.mjs';
-import { baseUrl, servicesUrl, targetOf } from '../../parity/settings.mjs';
+import { baseUrl, newCommit, recordingUrl, servicesUrl, targetOf } from '../../parity/settings.mjs';
 import { restoreSnapshot } from '../../parity/snapshot.mjs';
 import { type Fake, startFake } from '../support/legacy';
 
@@ -84,6 +84,41 @@ describe('the target and address setting', () => {
   it('has no services call in CI, and takes the call of a run from its variable', () => {
     expect(servicesUrl({})).toBeUndefined();
     expect(servicesUrl({ SWARMLOOP_SERVICES_URL: 'http://services' })).toBe('http://services');
+  });
+});
+
+describe('the recording address, the target marker and the report settings', () => {
+  const FRONT = 'http://front:3100';
+
+  it('never gives the sign-in front to a recording, in a run, in CI or with LEGACY_ADMIN_URL', () => {
+    expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT, SWARMLOOP_SERVICES_URL: 'http://s' })).toBe(
+      'http://legacy-admin:3000',
+    );
+    expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT })).toBe('http://127.0.0.1:8081');
+    expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT, LEGACY_ADMIN_URL: 'http://admin.test' })).toBe(
+      'http://admin.test',
+    );
+  });
+
+  it('takes PARITY_URL over every other address', () => {
+    expect(recordingUrl({ PARITY_URL: 'http://x:1', SWARMLOOP_APP_URL: FRONT })).toBe('http://x:1');
+  });
+
+  it('refuses a recording on the new target without PARITY_URL', () => {
+    expect(() => recordingUrl({ PARITY_TARGET: 'new', SWARMLOOP_APP_URL: FRONT })).toThrow(
+      'needs PARITY_URL',
+    );
+  });
+
+  it('takes PARITY_TARGET over the target marker of an area', () => {
+    expect(targetOf({ PARITY_TARGET: 'new' }, 'legacy')).toBe('new');
+    expect(targetOf({}, 'new')).toBe('new');
+    expect(targetOf({}, undefined)).toBe('legacy');
+  });
+
+  it('names the new commit as unknown when the run gives none', () => {
+    expect(newCommit({})).toBe('unknown');
+    expect(newCommit({ PARITY_COMMIT: 'abc1234' })).toBe('abc1234');
   });
 });
 
