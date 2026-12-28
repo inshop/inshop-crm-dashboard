@@ -2,7 +2,7 @@
 // recorder calls normalise before it writes a record, so both targets are written the same way.
 
 // The widths every row is recorded at. A covered or named difference row needs a legacy record at each.
-const WIDTHS = [1440, 390];
+export const WIDTHS = [1440, 390];
 export const RULES = [
   { name: 'password', pattern: /password/i },
   { name: 'token', pattern: /token/i },

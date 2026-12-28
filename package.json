@@ -22,7 +22,8 @@
     "secrets": "node scripts/checks/secrets.mjs .",
     "audit": "node scripts/checks/audit.mjs",
     "smoke": "node scripts/checks/smoke.mjs",
-    "legacy-smoke": "node scripts/checks/legacy-smoke.mjs"
+    "legacy-smoke": "node scripts/checks/legacy-smoke.mjs",
+    "parity": "node parity/recording/run.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
