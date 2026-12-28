@@ -1,0 +1,10 @@
+{
+  "inshop-crm-api": {
+    "address": "https://github.com/inshopgroup/inshop-crm-api.git",
+    "commit": "052966f5f2fdb89024fcdb857c9e3ed46d5cab68"
+  },
+  "inshop-crm-admin": {
+    "address": "https://github.com/inshopgroup/inshop-crm-admin.git",
+    "commit": "bc135443b13e096dbef917e8562cf325d5e99009"
+  }
+}

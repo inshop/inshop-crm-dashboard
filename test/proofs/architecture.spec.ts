@@ -18,6 +18,7 @@ const PROOFS: Record<string, string> = {
   unused: 'test/proofs/shape.spec.ts',
   secrets: 'test/proofs/supply-chain.spec.ts',
   smoke: 'test/proofs/running.spec.ts',
+  'legacy-smoke': 'test/proofs/legacy-smoke.spec.ts',
 };
 
 interface Rule {

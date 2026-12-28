@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { auditProblems } from '../../scripts/checks/audit.mjs';
 import { checkSecrets } from '../../scripts/checks/secrets.mjs';
 import { ROOT, withTree } from '../support/tree';
+import { jobBlock, stepsOf } from '../support/workflow';
 
 // The proofs need no network: the audit reports are written here, and the secret is planted
 // in a temporary tree.
@@ -98,37 +99,23 @@ const AUDIT_COMMAND =
 // The audit step, from its name up to the compose job.
 const AUDIT_STEP = / {6}- name: Audit the dependencies\n[\s\S]*?(?=\n {2}compose:)/;
 
-// The lines of the checks job, up to the next job, which is at the same indent.
-function checksJob(workflow: string): string[] {
-  const lines = workflow.split('\n');
-  const start = lines.indexOf('  checks:');
-  if (start === -1) return [];
-  const next = lines.findIndex((line, index) => index > start && /^ {2}\S/.test(line));
-  return lines.slice(start, next === -1 ? lines.length : next);
-}
-
-// The steps of a job, each from its list item to the next one.
-function stepsOf(job: string[]): string[][] {
-  const starts = job.flatMap((line, index) => (/^ {6}- /.test(line) ? [index] : []));
-  return starts.map((from, i) => job.slice(from, starts[i + 1] ?? job.length));
-}
-
 // A blocking audit step ends its command with the audit, runs no other check, and has no `if`
 // or continue-on-error that would let a failure pass, on the step or on the job.
-function isBlockingAudit(step: string[], job: string[]): boolean {
+function isBlockingAudit(step: string, job: string): boolean {
   const commands = step
+    .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));
   return (
     (commands.at(-1) ?? '').endsWith("npm run audit'") &&
-    !step.join('\n').includes('all.mjs') &&
-    !step.some((line) => /^\s*(- )?(if|continue-on-error):/.test(line)) &&
-    !job.some((line) => /^ {4}(if|continue-on-error):/.test(line))
+    !step.includes('all.mjs') &&
+    !/^\s*(- )?(if|continue-on-error):/m.test(step) &&
+    !/^ {4}(if|continue-on-error):/m.test(job)
   );
 }
 
 function hasBlockingAudit(workflow: string): boolean {
-  const job = checksJob(workflow);
+  const job = jobBlock(workflow, 'checks');
   return stepsOf(job).some((step) => isBlockingAudit(step, job));
 }
 

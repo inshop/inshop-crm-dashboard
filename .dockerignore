@@ -10,4 +10,5 @@ test
 scripts
 architecture
 traefik
+parity
 *.md

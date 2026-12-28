@@ -3,6 +3,503 @@
   "dockerfile": ".swarmloop/Dockerfile",
   "setup": "if [ -f package-lock.json ]; then npm ci; fi",
   "cache": ["/home/sandbox/.cache/npm"],
+  "services": {
+    "compose": "docker-compose.yml",
+    "use": {
+      "legacy-db": {},
+      "legacy-php": { "code": "/var/www" },
+      "legacy-web": {},
+      "legacy-mail": {},
+      "legacy-admin": { "code": "/var/www" }
+    }
+  },
+  "screens": {
+    "serve": "node parity/legacy/front.mjs",
+    "url": "http://localhost:3100",
+    "schemes": ["light"],
+    "pages": [
+      {
+        "name": "sign-in",
+        "path": "/",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "dashboard",
+        "path": "/dashboard",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "calendar",
+        "path": "/calendar",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "history",
+        "path": "/history",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "address-list",
+        "path": "/address",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "address-create",
+        "path": "/address/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "address-show",
+        "path": "/address/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "address-update",
+        "path": "/address/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "client-list",
+        "path": "/client",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "client-create",
+        "path": "/client/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "client-show",
+        "path": "/client/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "client-update",
+        "path": "/client/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-list",
+        "path": "/contact",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-create",
+        "path": "/contact/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-show",
+        "path": "/contact/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-update",
+        "path": "/contact/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-type-list",
+        "path": "/contact_type",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-type-create",
+        "path": "/contact_type/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-type-show",
+        "path": "/contact_type/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "contact-type-update",
+        "path": "/contact_type/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "country-list",
+        "path": "/country",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "country-create",
+        "path": "/country/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "country-show",
+        "path": "/country/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "country-update",
+        "path": "/country/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "document-list",
+        "path": "/document",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "document-create",
+        "path": "/document/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "document-show",
+        "path": "/document/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "document-update",
+        "path": "/document/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "group-list",
+        "path": "/group",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "group-create",
+        "path": "/group/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "group-show",
+        "path": "/group/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "group-update",
+        "path": "/group/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "label-list",
+        "path": "/label",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "label-create",
+        "path": "/label/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "label-show",
+        "path": "/label/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "label-update",
+        "path": "/label/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-list",
+        "path": "/project",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-create",
+        "path": "/project/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-show",
+        "path": "/project/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-update",
+        "path": "/project/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-status-list",
+        "path": "/project_status",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-status-create",
+        "path": "/project_status/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-status-show",
+        "path": "/project_status/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-status-update",
+        "path": "/project_status/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-type-list",
+        "path": "/project_type",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-type-create",
+        "path": "/project_type/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-type-show",
+        "path": "/project_type/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "project-type-update",
+        "path": "/project_type/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-list",
+        "path": "/task",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-create",
+        "path": "/task/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-show",
+        "path": "/task/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-update",
+        "path": "/task/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-status-list",
+        "path": "/task_status",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-status-create",
+        "path": "/task_status/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-status-show",
+        "path": "/task_status/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "task-status-update",
+        "path": "/task_status/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "user-list",
+        "path": "/user",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "user-create",
+        "path": "/user/create",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "user-show",
+        "path": "/user/1/show",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      },
+      {
+        "name": "user-update",
+        "path": "/user/1/update",
+        "sizes": [
+          { "width": 1440, "height": 900 },
+          { "width": 390, "height": 844 }
+        ]
+      }
+    ]
+  },
   "checks": [
     { "name": "format", "run": "npm run format" },
     { "name": "lint", "run": "npm run lint" },
@@ -13,7 +510,8 @@
     { "name": "boundaries", "run": "npm run boundaries" },
     { "name": "unused", "run": "npm run unused" },
     { "name": "secrets", "run": "npm run secrets" },
-    { "name": "smoke", "run": "npm run build && npm run smoke" }
+    { "name": "smoke", "run": "npm run build && npm run smoke" },
+    { "name": "legacy-smoke", "run": "npm run legacy-smoke", "browser": true }
   ],
   "architecture": {
     "version": 1,

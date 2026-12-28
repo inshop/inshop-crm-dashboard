@@ -41,11 +41,8 @@ jobs:
           docker compose down
           docker compose up --wait
           curl --fail --silent --show-error http://localhost:3000/ > /dev/null
-      - name: Print what listens on ports 80 and 443 and which containers publish them
-        run: |
-          sudo ss -ltnp '( sport = :80 or sport = :443 )'
-          docker ps --format 'table {{.Names}}\t{{.Ports}}'
       - name: Start the domain profile with a self-signed certificate
+        id: domain
         run: |
           docker compose down
           mkdir test-certs
@@ -54,15 +51,65 @@ jobs:
             -keyout test-certs/key.pem -out test-certs/cert.pem
           DOMAIN=test.inshop.test docker compose -f docker-compose.yml -f .github/compose.domain-test.yaml \
             --profile domain up --wait
+      - name: Print what listens on ports 80 and 443 and which containers publish them
+        if: failure() && steps.domain.outcome == 'failure'
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
+          docker ps --format 'table {{.Names}}\t{{.Ports}}'
       - name: Check each route of the domain profile
         run: |
+          traefik_port() {
+            docker compose -f docker-compose.yml -f .github/compose.domain-test.yaml --profile domain port traefik "$1"
+          }
+          https_port=$(traefik_port 443)
+          http_port=$(traefik_port 80)
           curl --fail --silent --insecure --output /dev/null \
-            --resolve test.inshop.test:443:127.0.0.1 \
+            --connect-to "test.inshop.test:443:$https_port" \
             https://test.inshop.test/
           redirect=$(curl --silent --output /dev/null --write-out '%{redirect_url}' \
-            --resolve test.inshop.test:80:127.0.0.1 \
+            --connect-to "test.inshop.test:80:$http_port" \
             http://test.inshop.test/)
           case "$redirect" in
             https://test.inshop.test/) ;;
             *) echo "no redirect to HTTPS: $redirect"; exit 1 ;;
           esac
+
+  legacy:
+    runs-on: ubuntu-latest
+    env:
+      LEGACY_SOURCE: ${{ github.workspace }}/inshop-crm-api
+      LEGACY_ADMIN_SOURCE: ${{ github.workspace }}/inshop-crm-admin
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the old API at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: inshopgroup/inshop-crm-api
+          ref: 052966f5f2fdb89024fcdb857c9e3ed46d5cab68
+          path: inshop-crm-api
+          persist-credentials: false
+      - name: Check out the old admin at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: inshopgroup/inshop-crm-admin
+          ref: bc135443b13e096dbef917e8562cf325d5e99009
+          path: inshop-crm-admin
+          persist-credentials: false
+      - name: Set up Node.js for the smoke check
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install the dependencies
+        run: npm ci
+      - name: Install the browser of the smoke check
+        run: npx playwright install --with-deps chromium
+      - name: Start the legacy admin and its mail from clean
+        run: docker compose --profile legacy up --wait legacy-admin legacy-mail
+      - name: Run the legacy smoke check
+        run: npm run legacy-smoke
+      - name: Remove them with their volumes
+        run: docker compose --profile legacy down -v
+      - name: Start them again from clean
+        run: docker compose --profile legacy up --wait legacy-admin legacy-mail
+      - name: Run the legacy smoke check again
+        run: npm run legacy-smoke
