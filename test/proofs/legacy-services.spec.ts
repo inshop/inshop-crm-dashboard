@@ -23,6 +23,7 @@ const compose = read('docker-compose.yml');
 const ci = read('.github/workflows/ci.yml');
 const phpDockerfile = read('parity/legacy/Dockerfile.php-fpm');
 const adminDockerfile = read('parity/legacy/Dockerfile.admin');
+const dbDockerfile = read('parity/legacy/Dockerfile.db');
 
 interface Config {
   services: { use: Record<string, { code?: string; clock?: unknown }> };
@@ -137,6 +138,25 @@ describe('the clock of the old admin', () => {
 
   it('no longer builds, copies or preloads the single-thread libfaketime', () => {
     expect(adminDockerfile).not.toContain('libfaketime.so.1');
+  });
+});
+
+describe('the clock of the database image', () => {
+  it('installs the faketime package and checks that its library is linked', () => {
+    expect(dbDockerfile).toContain('apt-get install -y --no-install-recommends faketime');
+    expect(dbDockerfile).toContain('test -f /usr/local/lib/libfaketime.so.1');
+  });
+
+  it('preloads libfaketime, reads the timestamp file and keeps the clock running', () => {
+    expect(dbDockerfile).toContain('LD_PRELOAD=/usr/local/lib/libfaketime.so.1');
+    expect(dbDockerfile).toContain('FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now');
+    expect(dbDockerfile).toContain('FAKETIME_NO_CACHE=1');
+    expect(dbDockerfile).toContain('FAKETIME_DONT_FAKE_MONOTONIC=1');
+    expect(dbDockerfile).not.toContain('FAKETIME_DONT_RESET');
+  });
+
+  it('runs the server as postgres, not through the root entrypoint that the preloaded semaphore blocks', () => {
+    expect(dbDockerfile).toMatch(/^USER postgres$/m);
   });
 });
 

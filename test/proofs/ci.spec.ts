@@ -5,7 +5,7 @@ import { checksToRun, needsServices } from '../../scripts/checks/all.mjs';
 import { jobBlock, stepsOf } from '../support/workflow';
 
 // Every declared check runs in some CI job: either its own step with its exact command, or the
-// all.mjs step, which runs the checks that need no services. The checks and the workflow are read
+// all.mjs step, which runs the checks whose services are empty. The checks and the workflow are read
 // from the repository, and the cases edit a copy of the workflow text.
 const ROOT = resolve(import.meta.dirname, '../..');
 const ALL = 'scripts/checks/all.mjs';
@@ -15,6 +15,7 @@ const LISTENER_CONDITION = "if: failure() && steps.domain.outcome == 'failure'";
 interface Check {
   name: string;
   run: string;
+  services?: string[];
 }
 
 function unrunChecks(checks: Check[], workflow: string): string[] {
@@ -63,18 +64,22 @@ describe('the CI jobs run every declared check', () => {
     expect(unrunChecks(checks, without)).toStrictEqual(expected);
   });
 
-  it('leaves out only the legacy checks, which need the services', () => {
+  it('leaves legacy-smoke out of the checks that all.mjs runs', () => {
     const needing = checks.filter(needsServices).map((check) => check.name);
-    expect(needing).toStrictEqual(['legacy-smoke']);
+    expect(needing).toContain('legacy-smoke');
     expect(checksToRun(checks).map((check) => check.name)).not.toContain('legacy-smoke');
   });
 
-  it('drops a legacy check from checksToRun and keeps the others', () => {
+  it('runs a check whose services are empty and leaves out the others', () => {
     const declared = [
-      { name: 'lint', run: 'npm run lint' },
+      { name: 'lint', run: 'npm run lint', services: [] },
       { name: 'legacy-smoke', run: 'npm run legacy-smoke' },
+      { name: 'parity-check', run: 'npm run parity-check', services: ['legacy-db'] },
+      { name: 'plain-check', run: 'npm run plain-check' },
     ];
-    expect(checksToRun(declared)).toStrictEqual([{ name: 'lint', run: 'npm run lint' }]);
+    expect(checksToRun(declared)).toStrictEqual([
+      { name: 'lint', run: 'npm run lint', services: [] },
+    ]);
   });
 
   it('runs the smoke twice in the legacy job', () => {

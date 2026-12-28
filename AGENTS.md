@@ -80,8 +80,9 @@ section: its folder under `src/sections/<area>/`, its columns and fields, and it
 ## Checks to run before a change is handed over
 
 The commands are in `package.json` and listed in `.swarmloop.json`. `node scripts/checks/all.mjs`
-runs every listed check, in order, as CI does, except the `legacy-*` checks. They need the old
-system's services, which a plain up does not start. Run them with
+runs every listed check whose `services` is `[]`, in order, as CI does. It leaves out the others,
+which need services: a check without the key needs all of them, as `legacy-smoke` does. The old
+system's services are not started by a plain up. Run the legacy check with
 `docker compose --profile legacy up --wait legacy-admin legacy-mail`, then `npm run legacy-smoke`.
 It takes about 100 to 130 s, measured in the run's checks step, including the start of the old
 system's services; the check reports no time per step.

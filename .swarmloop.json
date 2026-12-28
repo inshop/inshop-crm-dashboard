@@ -485,16 +485,16 @@
     ]
   },
   "checks": [
-    { "name": "format", "run": "npm run format" },
-    { "name": "lint", "run": "npm run lint" },
-    { "name": "typecheck", "run": "npm run typecheck" },
-    { "name": "test", "run": "npm test" },
-    { "name": "build", "run": "npm run build" },
-    { "name": "modules", "run": "npm run modules" },
-    { "name": "boundaries", "run": "npm run boundaries" },
-    { "name": "unused", "run": "npm run unused" },
-    { "name": "secrets", "run": "npm run secrets" },
-    { "name": "smoke", "run": "npm run build && npm run smoke" },
+    { "name": "format", "run": "npm run format", "services": [] },
+    { "name": "lint", "run": "npm run lint", "services": [] },
+    { "name": "typecheck", "run": "npm run typecheck", "services": [] },
+    { "name": "test", "run": "npm test", "services": [] },
+    { "name": "build", "run": "npm run build", "services": [] },
+    { "name": "modules", "run": "npm run modules", "services": [] },
+    { "name": "boundaries", "run": "npm run boundaries", "services": [] },
+    { "name": "unused", "run": "npm run unused", "services": [] },
+    { "name": "secrets", "run": "npm run secrets", "services": [] },
+    { "name": "smoke", "run": "npm run build && npm run smoke", "services": [] },
     { "name": "legacy-smoke", "run": "npm run legacy-smoke", "browser": true }
   ],
   "architecture": {
