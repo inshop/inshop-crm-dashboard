@@ -7,8 +7,8 @@ import { ROOT, withTree } from '../support/tree';
 
 // Each area of the map has its parity parts: a target marker that names legacy, a list file of its
 // rows, and one browser check that runs the area against the old system, whose paths cover its folder,
-// its section and the suite's shared parts. Each area is replayed from its real marker and list, with
-// no recorder: its pending rows pass.
+// its section and the suite's shared parts. Each area is replayed from its real marker and a list of
+// pending rows of its own, with no recorder: those rows pass. The real areas' rows are judged by their checks.
 // readMap is untyped JavaScript, so its result is typed here as the map names it.
 const { areas } = readMap(ROOT) as { areas: string[] };
 const MAP_AREAS = [
@@ -66,6 +66,12 @@ const pathsOf = (area: string) => [
   ...SHARED,
 ];
 const checkOf = (area: string) => checks.find((check) => check.name === `parity-${area}`);
+// A list of two pending rows of the area, so the replay does not depend on the statuses of the real lists.
+const pendingList = (area: string) => `| id | behavior | old route | status | note |
+| --- | --- | --- | --- | --- |
+| ${area}-first | the first row | /${area} | pending | |
+| ${area}-second | the second row | /${area}/second | pending | |
+`;
 
 describe('the parity areas of the map', () => {
   it('names the seven areas of the map', () => {
@@ -97,25 +103,22 @@ describe('the parity areas of the map', () => {
     },
   );
 
-  it.each(areas)(
-    'replays %s from its real marker and list, and passes its pending rows',
-    async (area) => {
-      const files = {
-        [markerOf(area)]: readFileSync(resolve(ROOT, markerOf(area)), 'utf8'),
-        [listOf(area)]: readFileSync(resolve(ROOT, listOf(area)), 'utf8'),
-        'legacy-pins.json': readFileSync(resolve(ROOT, 'legacy-pins.json'), 'utf8'),
-      };
-      await withTree(files, async (root) => {
-        const problems = await runParity({
-          area,
-          root,
-          env: {},
-          open: () =>
-            Promise.reject(new Error('the recorder must not open for an area with no scenarios')),
-        });
-        expect(problems).toStrictEqual([]);
-        expect(existsSync(join(root, 'coverage', 'parity', area, 'index.html'))).toBe(true);
+  it.each(areas)('replays %s and passes pending rows', async (area) => {
+    const files = {
+      [markerOf(area)]: readFileSync(resolve(ROOT, markerOf(area)), 'utf8'),
+      [listOf(area)]: pendingList(area),
+      'legacy-pins.json': readFileSync(resolve(ROOT, 'legacy-pins.json'), 'utf8'),
+    };
+    await withTree(files, async (root) => {
+      const problems = await runParity({
+        area,
+        root,
+        env: {},
+        open: () =>
+          Promise.reject(new Error('the recorder must not open for an area with no scenarios')),
       });
-    },
-  );
+      expect(problems).toStrictEqual([]);
+      expect(existsSync(join(root, 'coverage', 'parity', area, 'index.html'))).toBe(true);
+    });
+  });
 });
