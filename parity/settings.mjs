@@ -107,6 +107,16 @@ export function cdpUrl(env = process.env) {
   return env.SWARMLOOP_CDP_URL || undefined;
 }
 
+// The browser a run launches when it has no renderer: the one the run image names in PARITY_BROWSER, or
+// undefined for Playwright's own Chromium, as CI and a plain checkout use.
+/**
+ * @param {Partial<NodeJS.ProcessEnv>} [env]
+ * @returns {string | undefined}
+ */
+export function browserPath(env = process.env) {
+  return env.PARITY_BROWSER || undefined;
+}
+
 // The settings of the sign-in front and its forwarding listener: the old admin they proxy to, the old API
 // the front signs in to, the demo login, and the two ports they listen on.
 /**

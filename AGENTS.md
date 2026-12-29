@@ -90,7 +90,7 @@ browser check that sets it). The legacy check takes about 100 to 130 s as the ti
 in a run, including the start of the old system's services and not the wait for a place; the check
 reports no time per step.
 The browser they open is the run's renderer when `SWARMLOOP_CDP_URL` is set, and otherwise a
-Chromium of its own (`npx playwright install chromium`). The CI `legacy` and `legacy-again` jobs run side by side, each from clean: each starts the old
+Chromium of its own (`npx playwright install chromium`). The run image names its own Chromium in `PARITY_BROWSER`, and a run with no renderer launches that one. The CI `legacy` and `legacy-again` jobs run side by side, each from clean: each starts the old
 system while it installs its dependencies and the smoke check's browser, then runs
 `npm run legacy-smoke` once; `legacy` also runs `npm run legacy-recording`. Each takes about 4 min,
 estimated from the CI log of 2026-12-28 and not measured after this change, against a target of about

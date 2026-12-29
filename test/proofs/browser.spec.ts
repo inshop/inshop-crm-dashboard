@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chartLastDay,
   freshContext,
+  openVisitor,
   pageAddress,
   recordScenario,
   runStep,
@@ -219,6 +220,53 @@ describe('the session cookies a page reports', () => {
 
   it('gives back none when the page holds no session cookie', () => {
     expect(sessionCookieNames([{ name: 'csrf', value: 'other-value' }])).toStrictEqual([]);
+  });
+});
+
+// With no renderer address, a check launches the browser that PARITY_BROWSER names. A path that does not exist is
+// refused by its name; a renderer address that refuses connections is refused by the connection, never by the path.
+// No browser is installed for these: the launch fails before one starts.
+describe('the browser a check launches with no renderer', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('a named browser that does not exist is refused by its path', async () => {
+    vi.stubEnv('PARITY_BROWSER', '/no/such/browser');
+    await expect(openVisitor('http://admin.test/', undefined)).rejects.toThrow('/no/such/browser');
+  });
+
+  it('a renderer address that refuses connections is refused by the connection, not the path', async () => {
+    vi.stubEnv('PARITY_BROWSER', '/no/such/browser');
+    const failure: unknown = await openVisitor('http://admin.test/', 'http://127.0.0.1:1').then(
+      () => undefined,
+      (found: unknown) => found,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure instanceof Error ? failure.message : '').not.toContain('/no/such/browser');
+  });
+});
+
+// A record must not depend on the machine that took it: every context names its locale and time zone, and a
+// scenario's viewport is added to them, never in their place.
+describe('the locale and time zone of every context', () => {
+  it('names the locale and time zone of every context', async () => {
+    const given: object[] = [];
+    const context = { clearCookies: () => Promise.resolve(), route: () => Promise.resolve() };
+    const browser = {
+      newContext: (options?: object) => {
+        given.push(options ?? {});
+        return Promise.resolve(context);
+      },
+    };
+
+    await freshContext(browser, 'http://admin.test/');
+    await freshContext(browser, 'http://admin.test/', { viewport: { width: 390, height: 844 } });
+
+    expect(given).toStrictEqual([
+      { locale: 'en-US', timezoneId: 'UTC' },
+      { locale: 'en-US', timezoneId: 'UTC', viewport: { width: 390, height: 844 } },
+    ]);
   });
 });
 

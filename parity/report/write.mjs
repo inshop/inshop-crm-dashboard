@@ -110,7 +110,7 @@ function shotLink(area, side, key, shots, outDir) {
  * @param {string} dir
  * @returns {Folder}
  */
-function readFolder(dir) {
+export function readFolder(dir) {
   /** @type {Folder} */
   const folder = { records: new Map(), shots: new Map() };
   for (const file of existsSync(dir) ? readdirSync(dir) : []) {

@@ -1,9 +1,10 @@
 import { chromium } from 'playwright';
 import { SESSION_COOKIES } from '../../parity/legacy/front.mjs';
+import { browserPath } from '../../parity/settings.mjs';
 import { routeRequests } from './page-routes.mjs';
 
 // The Playwright adapter of the browser check. It opens the old admin in the renderer of the run,
-// through CDP, or in a browser of its own when there is none. It reports what the page did, and
+// through CDP, or else in the browser the run image names, or Playwright's own Chromium. It reports what the page did, and
 // the check in legacy-smoke.mjs judges it. The recorder of the parity suite takes the same pages
 // and reports what each scenario's steps show.
 const API_PREFIX = '/api/proxy';
@@ -79,9 +80,12 @@ export function sessionCookieNames(cookies) {
   return SESSION_COOKIES.filter((name) => cookies.some((cookie) => cookie.name === name));
 }
 
-// Launches a browser of its own, or connects to the renderer of the run when it has one.
+// Connects to the renderer of the run when it has one. Otherwise launches the browser that PARITY_BROWSER
+// names, or Playwright's own Chromium when it names none.
 function connect(cdpUrl) {
-  return cdpUrl === undefined ? chromium.launch() : chromium.connectOverCDP(cdpUrl);
+  return cdpUrl === undefined
+    ? chromium.launch({ executablePath: browserPath() })
+    : chromium.connectOverCDP(cdpUrl);
 }
 
 // Makes the browser context of one visit, with no cookie left by an earlier visit. In a run the renderer
@@ -95,7 +99,8 @@ function connect(cdpUrl) {
  * @returns {Promise<{ context: { newPage: () => Promise<object> }, routes: { refused: () => object[], reset: () => void } }>}
  */
 export async function freshContext(browser, origin, options) {
-  const context = await browser.newContext(options);
+  // A record must not depend on the machine that took it, and the clock file is UTC.
+  const context = await browser.newContext({ locale: 'en-US', timezoneId: 'UTC', ...options });
   await context.clearCookies();
   const routes = await routeRequests(context, origin);
   return { context, routes };

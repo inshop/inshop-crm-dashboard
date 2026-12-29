@@ -3,7 +3,14 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clockNow } from '../../parity/clock.mjs';
 import { PAGES } from '../../parity/pages.mjs';
-import { baseUrl, newCommit, recordingUrl, servicesUrl, targetOf } from '../../parity/settings.mjs';
+import {
+  baseUrl,
+  browserPath,
+  newCommit,
+  recordingUrl,
+  servicesUrl,
+  targetOf,
+} from '../../parity/settings.mjs';
 import { restoreSnapshot } from '../../parity/snapshot.mjs';
 import { type Fake, startFake } from '../support/legacy';
 
@@ -130,6 +137,16 @@ describe('the recording address, the target marker and the report settings', () 
   it('names the new commit as unknown when the run gives none', () => {
     expect(newCommit({})).toBe('unknown');
     expect(newCommit({ PARITY_COMMIT: 'abc1234' })).toBe('abc1234');
+  });
+});
+
+describe('the browser setting of a run with no renderer', () => {
+  it('takes no browser path in CI, so Playwright launches its own Chromium', () => {
+    expect(browserPath({})).toBeUndefined();
+  });
+
+  it('takes the browser the run image names in PARITY_BROWSER', () => {
+    expect(browserPath({ PARITY_BROWSER: '/usr/bin/chromium' })).toBe('/usr/bin/chromium');
   });
 });
 
