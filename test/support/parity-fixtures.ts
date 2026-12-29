@@ -13,6 +13,7 @@ export function record(id: string, width: number, patch: Partial<RecordData> = {
   return {
     id,
     width,
+    title: 'Clients - Admin',
     texts: ['Clients'],
     requests: [
       { method: 'GET', path: '/api/clients', status: 200 },

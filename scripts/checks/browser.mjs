@@ -25,7 +25,7 @@ const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * @typedef {OpenStep | ActionStep} Step
  * @typedef {{ login: string, password: string }} User
  * @typedef {{ path: string, user?: User, steps: Step[], width: number, time: Date, readChart?: boolean }} Scenario
- * @typedef {{ screenshot: Buffer, texts: string[], requests: object[], behaviour: Array<{ step: number, path: string }>, signedInPath?: string, chartLastDay?: string }} Recording
+ * @typedef {{ screenshot: Buffer, title: string, texts: string[], requests: object[], behaviour: Array<{ step: number, path: string }>, signedInPath?: string, chartLastDay?: string }} Recording
  * @typedef {{ 'hydra:member'?: Array<{ clients_30?: Array<{ name?: string }> }> }} Statistics
  */
 
@@ -146,17 +146,18 @@ function playwrightVisitor(page, origin) {
 }
 
 // Records one scenario at one width: signs in when it has a user, then opens its path and runs its
-// steps. The API calls are those after the sign-in, and the context is closed whatever happens. A
-// signed-in scenario also gives the path its sign-in landed on; a scenario that reads the chart also
-// gives the chart's last day, from the statistics its page loaded.
+// steps. The API calls are those after the sign-in, and the context is closed whatever happens. The
+// behaviour keeps each address with its query, and the record keeps the browser title. A signed-in
+// scenario also gives the path its sign-in landed on; a scenario that reads the chart also gives the
+// chart's last day, from the statistics its page loaded.
 /**
- * @param {import('playwright').Browser} browser
+ * @param {Parameters<typeof freshContext>[0]} browser the browser, or a fake of its `newContext`
  * @param {string} origin
  * @param {string} apiPrefix
  * @param {Scenario} scenario
  * @returns {Promise<Recording>}
  */
-async function recordScenario(browser, origin, apiPrefix, scenario) {
+export async function recordScenario(browser, origin, apiPrefix, scenario) {
   const { context, routes } = await freshContext(browser, origin, {
     viewport: viewportOf(scenario.width),
   });
@@ -174,13 +175,14 @@ async function recordScenario(browser, origin, apiPrefix, scenario) {
     const api = watchApi(page, { prefix: apiPrefix, payload: true });
     const statistics = scenario.readChart ? watchStatistics(page) : undefined;
     await openPath(page, origin, scenario.path, tracker);
-    const behaviour = [{ step: 0, path: pathOf(page.url()) }];
+    const behaviour = [{ step: 0, path: addressOf(page.url()) }];
     for (const [index, step] of scenario.steps.entries()) {
       await runStep(page, origin, step, tracker);
-      behaviour.push({ step: index + 1, path: pathOf(page.url()) });
+      behaviour.push({ step: index + 1, path: addressOf(page.url()) });
     }
     return {
       screenshot: await page.screenshot({ fullPage: true }),
+      title: await page.title(),
       texts: await visibleTexts(page),
       requests: [...api.calls(), ...routes.refused()],
       behaviour,
@@ -414,6 +416,13 @@ async function withClaims({ request, ...document }) {
 
 function pathOf(url) {
   return new URL(url).pathname;
+}
+
+// The address of a page as a behaviour keeps it: its path with its query. A page that writes a sort or a
+// page number to its address bar shows it there, so the query is part of what a replay must hold.
+function addressOf(url) {
+  const { pathname, search } = new URL(url);
+  return `${pathname}${search}`;
 }
 
 // Gives back the iat and exp claims of the token in the t cookie of a request, and never the token:

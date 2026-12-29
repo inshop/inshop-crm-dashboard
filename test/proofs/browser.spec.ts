@@ -3,6 +3,7 @@ import {
   chartLastDay,
   freshContext,
   pageAddress,
+  recordScenario,
   runStep,
   sessionCookieNames,
   signInFormMissing,
@@ -86,6 +87,63 @@ describe('the browser context of each visit', () => {
     await freshContext(browser, 'http://admin.test/');
 
     expect(jar).toStrictEqual([]);
+  });
+});
+
+// A visit records the address with its query and the browser title, so two visits that differ only in the
+// query, or only in the title, give records that differ. The fake browser shows one address and one title.
+describe('the address and the title a recording keeps', () => {
+  const SCENARIO = {
+    path: '/clients',
+    steps: [],
+    width: 1440,
+    time: new Date('2026-01-15T12:00:00Z'),
+  };
+
+  function fakeBrowser(address: string, title: string) {
+    const page = {
+      on: () => undefined,
+      off: () => undefined,
+      mainFrame: () => ({}),
+      clock: { setFixedTime: () => Promise.resolve() },
+      goto: () => Promise.resolve(null),
+      waitForTimeout: () => Promise.resolve(),
+      url: () => address,
+      title: () => Promise.resolve(title),
+      screenshot: () => Promise.resolve(Buffer.alloc(0)),
+      locator: () => ({
+        innerText: () => Promise.resolve('Clients'),
+        evaluateAll: () => Promise.resolve([]),
+      }),
+    };
+    const context = {
+      clearCookies: () => Promise.resolve(),
+      route: () => Promise.resolve(),
+      newPage: () => Promise.resolve(page),
+      close: () => Promise.resolve(),
+    };
+    return { newContext: () => Promise.resolve(context) };
+  }
+
+  const visit = (address: string, title = 'Clients - Admin') =>
+    recordScenario(fakeBrowser(address, title), 'http://admin.test/', '/api', SCENARIO);
+
+  it('keeps the query of the address the page shows', async () => {
+    const recording = await visit('http://admin.test/clients?orderBy=name&page=2');
+    expect(recording.behaviour).toStrictEqual([{ step: 0, path: '/clients?orderBy=name&page=2' }]);
+  });
+
+  it('records a different behaviour for two visits that differ only in the query', async () => {
+    const byName = await visit('http://admin.test/clients?orderBy=name');
+    const byId = await visit('http://admin.test/clients?orderBy=id');
+    expect(byId.behaviour).not.toStrictEqual(byName.behaviour);
+  });
+
+  it('records the browser title, so two visits that differ only in it record different titles', async () => {
+    const first = await visit('http://admin.test/clients', 'Homepage title - v2');
+    const second = await visit('http://admin.test/clients', 'Homepage title - v3');
+    expect(first.title).toBe('Homepage title - v2');
+    expect(second.title).not.toBe(first.title);
   });
 });
 

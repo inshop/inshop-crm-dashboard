@@ -58,6 +58,7 @@ function fakeRecorder(texts: (path: string) => string[] = () => ['Clients']) {
           world.seen.push({ path: scenario.path, user: scenario.user, width: scenario.width });
           return Promise.resolve({
             screenshot: png(4, 4, () => 7),
+            title: 'Clients - Admin',
             texts: texts(scenario.path),
             requests: [{ method: 'GET', path: '/api/clients', status: 200 }],
             behaviour: [{ step: 0, path: scenario.path }],

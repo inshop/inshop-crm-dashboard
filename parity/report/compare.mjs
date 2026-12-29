@@ -24,8 +24,8 @@ const KEY = /^(.+)\.(\d+)$/;
  * @typedef {'password' | 'token'} RuleName
  * @typedef {{method: string, path: string, body?: unknown, status: number}} RequestEntry
  * @typedef {{step: number, path: string}} BehaviourEntry
- * @typedef {{id: string, width: number, texts: string[], requests: RequestEntry[], behaviour: BehaviourEntry[], replaced: Record<RuleName, number>}} RecordData
- * @typedef {{differs: boolean, texts: Marks, requests: Marks, behaviour: Marks, replaced: boolean}} Comparison
+ * @typedef {{id: string, width: number, title: string, texts: string[], requests: RequestEntry[], behaviour: BehaviourEntry[], replaced: Record<RuleName, number>}} RecordData
+ * @typedef {{differs: boolean, title: Marks, texts: Marks, requests: Marks, behaviour: Marks, replaced: boolean}} Comparison
  * @typedef {{legacy: boolean[], replay: boolean[]}} Marks
  */
 
@@ -161,23 +161,25 @@ function parseJson(text) {
   }
 }
 
-// Compares two records of one row and one width. A true mark is a difference of that entry.
+// Compares two records of one row and one width. A true mark is a difference of that entry. The title is
+// one line of the comparison, so a changed title marks the title and nothing else.
 /**
  * @param {RecordData} legacy
  * @param {RecordData} replay
  * @returns {Comparison}
  */
 export function compareRecords(legacy, replay) {
+  const title = diffSequence([legacy.title], [replay.title]);
   const texts = diffSequence(legacy.texts, replay.texts);
   const requests = matchRequests(legacy.requests, replay.requests);
   const behaviour = diffSequence(legacy.behaviour.map(canonical), replay.behaviour.map(canonical));
   const replaced =
     legacy.replaced.password !== replay.replaced.password ||
     legacy.replaced.token !== replay.replaced.token;
-  const marked = [texts, requests, behaviour].some((marks) =>
+  const marked = [title, texts, requests, behaviour].some((marks) =>
     [...marks.legacy, ...marks.replay].includes(true),
   );
-  return { differs: replaced || marked, texts, requests, behaviour, replaced };
+  return { differs: replaced || marked, title, texts, requests, behaviour, replaced };
 }
 
 // Requests are compared as a multiset, so their order does not matter.

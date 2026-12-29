@@ -281,7 +281,7 @@ function widthBlock(width) {
   ].join('');
 }
 
-// One side of a width: its texts, requests and behaviour, with the differing entries marked.
+// One side of a width: its title, texts, requests and behaviour, with the differing entries marked.
 /**
  * @param {string} label
  * @param {RecordData | undefined} record
@@ -293,6 +293,7 @@ function side(label, record, diff, key) {
   if (record === undefined) {
     return `<section><h5>${label}</h5><p class="muted">No record.</p></section>`;
   }
+  const title = entry(esc(record.title), diff?.title[key][0]);
   const texts = record.texts.map((line, i) => entry(esc(line), diff?.texts[key][i]));
   const requests = record.requests.map((item, i) =>
     entry(
@@ -305,6 +306,8 @@ function side(label, record, diff, key) {
   );
   return [
     `<section><h5>${label}</h5>`,
+    '<h6>Title</h6>',
+    `<ol>${title}</ol>`,
     '<h6>Texts</h6>',
     `<ol>${texts.join('')}</ol>`,
     '<h6>Requests</h6>',

@@ -21,6 +21,7 @@ interface Call {
 
 interface Recording {
   screenshot: Buffer;
+  title: string;
   texts: string[];
   requests: Call[];
   behaviour: Behaviour[];
@@ -36,6 +37,7 @@ interface Shape {
 
 const SIGNED_OUT: Recording = {
   screenshot: Buffer.alloc(0),
+  title: 'Dashboard - Admin',
   texts: [SIGN_IN_TEXT],
   requests: [],
   behaviour: [{ step: 0, path: '/' }],
@@ -43,6 +45,7 @@ const SIGNED_OUT: Recording = {
 
 const DEMO_DASHBOARD: Recording = {
   screenshot: Buffer.alloc(0),
+  title: 'Dashboard - Admin',
   texts: ['Dashboard'],
   requests: [],
   behaviour: [{ step: 0, path: '/dashboard' }],
@@ -52,6 +55,7 @@ const DEMO_DASHBOARD: Recording = {
 
 const SIGNED_OUT_AFTER: Recording = {
   screenshot: Buffer.alloc(0),
+  title: 'Dashboard - Admin',
   texts: [SIGN_IN_TEXT],
   requests: [],
   behaviour: [
@@ -64,6 +68,7 @@ const SIGNED_OUT_AFTER: Recording = {
 
 const USER_CREATE: Recording = {
   screenshot: Buffer.alloc(0),
+  title: 'Dashboard - Admin',
   texts: ['New user'],
   requests: [{ method: 'GET', path: '/languages?lang=en', status: 403 }],
   behaviour: [{ step: 0, path: '/user/create' }],

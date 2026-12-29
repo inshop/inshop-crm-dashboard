@@ -119,6 +119,7 @@ async function captureOne(job, recorder, dir, scenario, width) {
       {
         id: scenario.id,
         width,
+        title: shot.title,
         texts: shot.texts,
         requests: shot.requests,
         behaviour: shot.behaviour,

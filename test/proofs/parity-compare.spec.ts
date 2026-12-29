@@ -267,6 +267,16 @@ describe('the comparison of two records', () => {
     expect(result.behaviour).toEqual({ legacy: [false, true], replay: [false, true] });
   });
 
+  it('marks a changed title and nothing else', () => {
+    const result = compareRecords(
+      record('x', 1440, { title: 'Homepage title - v2' }),
+      record('x', 1440, { title: 'Homepage title - v3' }),
+    );
+    expect(result.differs).toBe(true);
+    expect(result.title).toEqual({ legacy: [true], replay: [true] });
+    expect(result.texts).toEqual({ legacy: [false], replay: [false] });
+  });
+
   it('differs when the replaced counts differ', () => {
     const result = compareRecords(
       record('x', 1440, { replaced: { password: 1, token: 0 } }),
@@ -317,6 +327,7 @@ describe('judging an area', () => {
   it.each([
     ['request', { requests: [{ method: 'GET', path: '/api/clients', status: 500 }] }],
     ['behaviour', { behaviour: [{ step: 0, path: '/elsewhere' }] }],
+    ['title', { title: 'Homepage title - v3' }],
   ])('fails only the row with a changed %s', (_, patch) => {
     const { legacy, replay } = base();
     replay.splice(2, 1, record('clients-edit', 1440, patch));
