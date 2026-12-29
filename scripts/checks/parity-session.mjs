@@ -14,8 +14,11 @@ const USER_CREATE = '/user/create';
 const SIGN_IN_TEXT = 'Sign in to start the session';
 // The sign-out control of the old admin's app bar: the power button.
 const SIGN_OUT_SELECTOR = 'button:has(.mdi-power)';
-// The deadline notice the dashboard opens after sign-in when tasks are due. Its scrim covers the app
-// bar, so a user closes it with its close icon before signing out.
+// The deadline notice the dashboard opens after sign-in when tasks are due (the old admin's
+// components/layout/ModalNotDoneTasks.vue, opened when GET /tasks/deadline returns tasks). Its scrim covers the app
+// bar, so a user closes it with its close icon before signing out. The step closes it only when it shows
+// (ifShown), so a page that opens no notice is not failed here; the sign-out step still needs the app bar. The
+// icon's glyph comes from the icon font that the recorder serves (browser.mjs), so the icon shows in a run.
 const NOTICE_CLOSE_SELECTOR = '.v-dialog--active .mdi-close';
 // The old API's languages list, which the demo user cannot read: the user form's one refused call.
 const LANGUAGES_PATH = '/languages';
@@ -50,7 +53,7 @@ export async function checkSession({ recorder, services, now = clockNow() }) {
         user: DEMO,
         path: DASHBOARD,
         steps: [
-          { action: 'click', selector: NOTICE_CLOSE_SELECTOR },
+          { action: 'click', selector: NOTICE_CLOSE_SELECTOR, ifShown: true },
           { action: 'click', selector: SIGN_OUT_SELECTOR },
           { action: 'open', value: DASHBOARD },
         ],

@@ -11,6 +11,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const ALL = 'scripts/checks/all.mjs';
 const SMOKE_STEP = 'run: npm run legacy-smoke';
 const LISTENER_CONDITION = "if: failure() && steps.domain.outcome == 'failure'";
+const MATRIX_AREA = '${{ matrix.area }}';
 
 interface Check {
   name: string;
@@ -18,10 +19,26 @@ interface Check {
   services?: string[];
 }
 
-function unrunChecks(checks: Check[], workflow: string): string[] {
-  const commands = new Set(
-    [...workflow.matchAll(/^\s*run:\s*(.+?)\s*$/gm)].map((match) => match[1]),
+// The values of the parity job's `area` matrix, which its run command names once per value.
+function matrixAreas(workflow: string): string[] {
+  const list = /area: \[([^\]]*)\]/.exec(jobBlock(workflow, 'parity'))?.[1] ?? '';
+  return list.split(',').map((area) => area.trim());
+}
+
+// The run commands of the workflow. A command with `${{ matrix.area }}` is one command per area.
+function runCommands(workflow: string): Set<string> {
+  const areas = matrixAreas(workflow);
+  return new Set(
+    [...workflow.matchAll(/^\s*run:\s*(.+?)\s*$/gm)].flatMap((match) =>
+      match[1].includes(MATRIX_AREA)
+        ? areas.map((area) => match[1].replaceAll(MATRIX_AREA, area))
+        : [match[1]],
+    ),
   );
+}
+
+function unrunChecks(checks: Check[], workflow: string): string[] {
+  const commands = runCommands(workflow);
   const viaAll = workflow.includes(ALL)
     ? new Set<string>(checksToRun(checks).map((check: Check) => check.name))
     : new Set<string>();
@@ -51,6 +68,11 @@ const compose = readFileSync(resolve(ROOT, 'docker-compose.yml'), 'utf8');
 describe('the CI jobs run every declared check', () => {
   it('names no check that no CI job runs', () => {
     expect(unrunChecks(checks, workflow)).toStrictEqual([]);
+  });
+
+  it('names the check of an area that the parity matrix leaves out', () => {
+    const without = workflow.replace('dashboard, ', '');
+    expect(unrunChecks(checks, without)).toStrictEqual(['parity-dashboard']);
   });
 
   it('names legacy-smoke when its steps are removed', () => {

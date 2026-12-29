@@ -188,4 +188,23 @@ describe('the session check of the old admin', () => {
       'demo user create: no GET /languages answered 403',
     ]);
   });
+
+  it('closes the deadline notice when it shows, then signs out and opens the dashboard', async () => {
+    const scenarios: Array<{ steps: unknown[] }> = [];
+    const recorder = {
+      record: (scenario: object) => {
+        scenarios.push(scenario as { steps: unknown[] });
+        return Promise.resolve(SIGNED_OUT_AFTER);
+      },
+    };
+
+    await check(recorder);
+
+    const signOut = scenarios.find((scenario) => scenario.steps.length > 0);
+    expect(signOut?.steps).toStrictEqual([
+      { action: 'click', selector: '.v-dialog--active .mdi-close', ifShown: true },
+      { action: 'click', selector: 'button:has(.mdi-power)' },
+      { action: 'open', value: '/dashboard' },
+    ]);
+  });
 });

@@ -92,11 +92,22 @@ describe('the recording address, the target marker and the report settings', () 
 
   it('never gives the sign-in front to a recording, in a run, in CI or with LEGACY_ADMIN_URL', () => {
     expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT, SWARMLOOP_SERVICES_URL: 'http://s' })).toBe(
-      'http://legacy-admin:3000',
+      'http://front:3101',
     );
-    expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT })).toBe('http://127.0.0.1:8081');
+    expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT })).toBe('http://front:3101');
     expect(recordingUrl({ SWARMLOOP_APP_URL: FRONT, LEGACY_ADMIN_URL: 'http://admin.test' })).toBe(
       'http://admin.test',
+    );
+  });
+
+  it('gives the published admin to a recording outside a run, where no app is served', () => {
+    expect(recordingUrl({})).toBe('http://127.0.0.1:8081');
+    expect(recordingUrl({ SWARMLOOP_SERVICES_URL: 'http://s' })).toBe('http://legacy-admin:3000');
+  });
+
+  it('gives the forwarding listener on the app host, with the path of the app dropped', () => {
+    expect(recordingUrl({ SWARMLOOP_APP_URL: 'http://app.test:3100/' })).toBe(
+      'http://app.test:3101',
     );
   });
 

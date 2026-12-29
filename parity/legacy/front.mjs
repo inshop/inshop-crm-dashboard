@@ -4,6 +4,9 @@
 // token of its API calls, and the sign-in page, which it signs out. The screens' serve command starts
 // it, and in a run the smoke check reaches the old admin through it too (SWARMLOOP_APP_URL is this
 // front). In CI the smoke check goes to legacy-admin directly and signs in through the admin's form.
+// Beside the front, the same script starts a forwarding listener on FORWARD_PORT, which passes each
+// request to legacy-admin as it is: a recording of a run reaches the old admin through it, with the
+// old admin's own sign-in and no session added.
 import http from 'node:http';
 import { runIfMain } from '../../scripts/checks/cli.mjs';
 import { frontOf } from '../settings.mjs';
@@ -21,13 +24,28 @@ export function createFront(settings) {
   const signIn = cachedSignIn(settings);
   return http.createServer((request, response) => {
     serve(request, response, settings, signIn).catch((error) => {
-      process.stderr.write(`legacy front: ${error.message}\n`);
-      if (!response.headersSent) {
-        response.writeHead(502, { 'content-type': 'text/plain' });
-      }
-      response.end('the legacy front could not answer\n');
+      answerFailure(response, error);
     });
   });
+}
+
+// The forwarding listener: each request goes to legacy-admin with its own cookies and authorization,
+// and nothing added, and the old API is never signed in to. A recording reaches the old admin through
+// it, so the old admin's own sign-in and sign-out are what the recording sees.
+export function createForwarder(settings) {
+  return http.createServer((request, response) => {
+    passThrough(request, response, settings.upstream).catch((error) => {
+      answerFailure(response, error);
+    });
+  });
+}
+
+function answerFailure(response, error) {
+  process.stderr.write(`legacy front: ${error.message}\n`);
+  if (!response.headersSent) {
+    response.writeHead(502, { 'content-type': 'text/plain' });
+  }
+  response.end('the legacy front could not answer\n');
 }
 
 async function serve(request, response, settings, signIn) {
@@ -56,6 +74,13 @@ async function serve(request, response, settings, signIn) {
     ([name, value]) => `${cookie([name, value])}; Path=/`,
   );
   return forward(request, response, settings.upstream, headers, setCookies);
+}
+
+// Sends a request on as it came, with its own cookies and authorization, and the old admin's answer back.
+function passThrough(request, response, upstream) {
+  const headers = { ...request.headers };
+  delete headers.host;
+  return forward(request, response, upstream, headers, []);
 }
 
 // Sends the request on to legacy-admin and the answer back, with the cookies to set added to the
@@ -137,9 +162,10 @@ async function signInTo({ api, username, password }) {
   return answer.json();
 }
 
-// Starts the front when it is run as a script, which is the screens' serve command, with the settings
-// of parity/settings.mjs.
+// Starts the front and its forwarding listener when it is run as a script, which is the screens' serve
+// command, with the settings of parity/settings.mjs.
 runIfMain(import.meta.url, () => {
   const settings = frontOf();
   createFront(settings).listen(settings.port);
+  createForwarder(settings).listen(settings.forwardPort);
 });

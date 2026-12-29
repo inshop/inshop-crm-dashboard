@@ -90,6 +90,13 @@ function fetchOf(dockerfile: string): Source {
   return { address: match?.[1] ?? '', commit: match?.[2] ?? '' };
 }
 
+// The repository and commit of each checkout of a CI job, as the pins name them.
+function checkoutsOf(job: string): Source[] {
+  return [...jobBlock(ci, job).matchAll(/repository: (\S+)\n\s+ref: ([0-9a-f]{40})/g)].map(
+    (match) => ({ address: `https://github.com/${match[1]}.git`, commit: match[2] }),
+  );
+}
+
 // The directory that a Dockerfile copies the `legacy` stage into.
 function copiedTo(dockerfile: string): string {
   return /^COPY --from=legacy \. (\S+)\s*$/m.exec(dockerfile)?.[1] ?? '';
@@ -116,10 +123,11 @@ describe('the pins of the old system', () => {
   });
 
   it('checks out the pinned old API and old admin in the CI legacy job', () => {
-    const checkouts = [
-      ...jobBlock(ci, 'legacy').matchAll(/repository: (\S+)\n\s+ref: ([0-9a-f]{40})/g),
-    ].map((match) => ({ address: `https://github.com/${match[1]}.git`, commit: match[2] }));
-    expect(checkouts).toStrictEqual([api, admin]);
+    expect(checkoutsOf('legacy')).toStrictEqual([api, admin]);
+  });
+
+  it('checks out the pinned old API and old admin in the CI parity job', () => {
+    expect(checkoutsOf('parity')).toStrictEqual([api, admin]);
   });
 
   it('gives the admin image a `legacy` stage that the build context can replace', () => {
