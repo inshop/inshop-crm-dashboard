@@ -37,7 +37,7 @@ interface Rule {
 }
 
 const config = JSON.parse(readFileSync(resolve(ROOT, '.swarmloop.json'), 'utf8')) as {
-  checks: { name: string }[];
+  checks: { name: string; cores: number; browserCores?: number }[];
   architecture: { rules: Record<string, Rule> };
 };
 const rules = Object.entries(config.architecture.rules);
@@ -49,6 +49,13 @@ describe('the checks of .swarmloop.json', () => {
       expect(PROOFS[check], check).toBeDefined();
       expect(existsSync(resolve(ROOT, PROOFS[check])), check).toBe(true);
     }
+  });
+
+  it('gives every check an integer cores of at least 1, and legacy-smoke a browser of 1 core', () => {
+    for (const check of config.checks) {
+      expect(Number.isInteger(check.cores) && check.cores >= 1, check.name).toBe(true);
+    }
+    expect(config.checks.find((check) => check.name === 'legacy-smoke')?.browserCores).toBe(1);
   });
 });
 
