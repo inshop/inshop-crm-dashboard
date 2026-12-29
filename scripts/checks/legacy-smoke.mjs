@@ -5,7 +5,7 @@ import { baseUrl, cdpUrl, DEMO } from '../../parity/settings.mjs';
 import { runIn } from '../../parity/services.mjs';
 import { restoreSnapshot } from '../../parity/snapshot.mjs';
 import { openVisitor } from './browser.mjs';
-import { finish, runIfMain } from './cli.mjs';
+import { finish, messageOf, runIfMain } from './cli.mjs';
 
 // The smoke check of the old admin: from the fixed data, the old API's services report the fixed
 // day, and every page of the admin answers, the sign-in page signed out and the others signed in.
@@ -15,6 +15,7 @@ const SIGNED_IN_PATH = '/dashboard';
 const DAY_COMMANDS = [
   ['legacy-php', ['php', '-r', 'echo date("Y-m-d");']],
   ['legacy-admin', ['node', '-e', 'process.stdout.write(new Date().toISOString().slice(0, 10))']],
+  ['legacy-db', ['psql', '-U', 'api', '-d', 'api', '-tAc', 'select current_date']],
 ];
 // The user forms load the list of languages, which the demo user cannot read: the old API answers
 // 403 to that one call, on these two pages, and that refusal is the old behaviour.
@@ -209,10 +210,6 @@ function sameCall(call, other) {
 
 function callLabel(call) {
   return `${call.method} ${call.path}`;
-}
-
-function messageOf(error) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 runIfMain(import.meta.url, async () => {

@@ -23,6 +23,7 @@ const compose = read('docker-compose.yml');
 const ci = read('.github/workflows/ci.yml');
 const phpDockerfile = read('parity/legacy/Dockerfile.php-fpm');
 const adminDockerfile = read('parity/legacy/Dockerfile.admin');
+const dbDockerfile = read('parity/legacy/Dockerfile.db');
 
 interface Config {
   services: { use: Record<string, { code?: string; clock?: unknown }> };
@@ -89,6 +90,13 @@ function fetchOf(dockerfile: string): Source {
   return { address: match?.[1] ?? '', commit: match?.[2] ?? '' };
 }
 
+// The repository and commit of each checkout of a CI job, as the pins name them.
+function checkoutsOf(job: string): Source[] {
+  return [...jobBlock(ci, job).matchAll(/repository: (\S+)\n\s+ref: ([0-9a-f]{40})/g)].map(
+    (match) => ({ address: `https://github.com/${match[1]}.git`, commit: match[2] }),
+  );
+}
+
 // The directory that a Dockerfile copies the `legacy` stage into.
 function copiedTo(dockerfile: string): string {
   return /^COPY --from=legacy \. (\S+)\s*$/m.exec(dockerfile)?.[1] ?? '';
@@ -115,10 +123,11 @@ describe('the pins of the old system', () => {
   });
 
   it('checks out the pinned old API and old admin in the CI legacy job', () => {
-    const checkouts = [
-      ...jobBlock(ci, 'legacy').matchAll(/repository: (\S+)\n\s+ref: ([0-9a-f]{40})/g),
-    ].map((match) => ({ address: `https://github.com/${match[1]}.git`, commit: match[2] }));
-    expect(checkouts).toStrictEqual([api, admin]);
+    expect(checkoutsOf('legacy')).toStrictEqual([api, admin]);
+  });
+
+  it('checks out the pinned old API and old admin in the CI parity job', () => {
+    expect(checkoutsOf('parity')).toStrictEqual([api, admin]);
   });
 
   it('gives the admin image a `legacy` stage that the build context can replace', () => {
@@ -137,6 +146,25 @@ describe('the clock of the old admin', () => {
 
   it('no longer builds, copies or preloads the single-thread libfaketime', () => {
     expect(adminDockerfile).not.toContain('libfaketime.so.1');
+  });
+});
+
+describe('the clock of the database image', () => {
+  it('installs the faketime package and checks that its library is linked', () => {
+    expect(dbDockerfile).toContain('apt-get install -y --no-install-recommends faketime');
+    expect(dbDockerfile).toContain('test -f /usr/local/lib/libfaketime.so.1');
+  });
+
+  it('preloads libfaketime, reads the timestamp file and keeps the clock running', () => {
+    expect(dbDockerfile).toContain('LD_PRELOAD=/usr/local/lib/libfaketime.so.1');
+    expect(dbDockerfile).toContain('FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now');
+    expect(dbDockerfile).toContain('FAKETIME_NO_CACHE=1');
+    expect(dbDockerfile).toContain('FAKETIME_DONT_FAKE_MONOTONIC=1');
+    expect(dbDockerfile).not.toContain('FAKETIME_DONT_RESET');
+  });
+
+  it('runs the server as postgres, not through the root entrypoint that the preloaded semaphore blocks', () => {
+    expect(dbDockerfile).toMatch(/^USER postgres$/m);
   });
 });
 
@@ -163,6 +191,23 @@ describe('the legacy services of the compose file', () => {
       expect(values.join('\n'), name).not.toContain('$');
     },
   );
+
+  it('builds legacy-db from Dockerfile.db, not from a postgres image', () => {
+    const block = legacy.get('legacy-db') ?? '';
+    expect(block).toContain('context: parity/legacy');
+    expect(block).toContain('dockerfile: Dockerfile.db');
+    expect(block).not.toMatch(/^ {4}image:/m);
+  });
+
+  it('gives legacy-db the clock file read-only at /parity/clock and points libfaketime at it', () => {
+    const block = legacy.get('legacy-db') ?? '';
+    expect(block).toContain('./parity/legacy/clock:/parity/clock:ro');
+    expect(block).toContain('FAKETIME_TIMESTAMP_FILE: /parity/clock/now');
+  });
+
+  it('keeps legacy-db off a user key, so the server runs as postgres from its first process', () => {
+    expect(legacy.get('legacy-db') ?? '').not.toMatch(/^ {4}user:/m);
+  });
 
   it('loads the snapshot and the label at the first start of legacy-db', () => {
     const block = legacy.get('legacy-db') ?? '';

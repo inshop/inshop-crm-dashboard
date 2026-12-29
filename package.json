@@ -22,7 +22,9 @@
     "secrets": "node scripts/checks/secrets.mjs .",
     "audit": "node scripts/checks/audit.mjs",
     "smoke": "node scripts/checks/smoke.mjs",
-    "legacy-smoke": "node scripts/checks/legacy-smoke.mjs"
+    "legacy-smoke": "node scripts/checks/legacy-smoke.mjs",
+    "legacy-recording": "node scripts/checks/parity-session.mjs",
+    "parity": "node parity/recording/run.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -35,8 +37,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/roboto": "5.2.10",
+    "@mdi/font": "5.9.55",
     "@next/eslint-plugin-next": "^16.5.3",
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.4",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
@@ -44,6 +49,7 @@
     "globals": "^17.6.0",
     "knip": "^6.58.0",
     "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "secretlint": "^15.4.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",

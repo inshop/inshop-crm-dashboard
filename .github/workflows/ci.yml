@@ -113,3 +113,49 @@ jobs:
         run: docker compose --profile legacy up --wait legacy-admin legacy-mail
       - name: Run the legacy smoke check again
         run: npm run legacy-smoke
+      - name: Run the legacy recording check
+        run: npm run legacy-recording
+
+  parity:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [sign-in, dictionaries, clients, users, projects, dashboard, calendar]
+    env:
+      LEGACY_SOURCE: ${{ github.workspace }}/inshop-crm-api
+      LEGACY_ADMIN_SOURCE: ${{ github.workspace }}/inshop-crm-admin
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the old API at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: inshopgroup/inshop-crm-api
+          ref: 052966f5f2fdb89024fcdb857c9e3ed46d5cab68
+          path: inshop-crm-api
+          persist-credentials: false
+      - name: Check out the old admin at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: inshopgroup/inshop-crm-admin
+          ref: bc135443b13e096dbef917e8562cf325d5e99009
+          path: inshop-crm-admin
+          persist-credentials: false
+      - name: Set up Node.js for the parity run
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install the dependencies
+        run: npm ci
+      - name: Install the browser of the parity run
+        run: npx playwright install --with-deps chromium
+      - name: Start the legacy admin and its mail from clean
+        run: docker compose --profile legacy up --wait legacy-admin legacy-mail
+      - name: Run the parity replay of the area
+        run: npm run parity -- ${{ matrix.area }}
+      - name: Keep the report of the area
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-${{ matrix.area }}
+          path: coverage/parity/${{ matrix.area }}/

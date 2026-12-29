@@ -228,6 +228,14 @@ describe('the legacy smoke check', () => {
     ]);
   });
 
+  it('refuses a legacy-db that reports another day, naming it', async () => {
+    const { visitor, services } = fakeWorld({ days: { 'legacy-db': '2026-01-14' } });
+
+    expect(await checkLegacySmoke({ visitor, services })).toStrictEqual([
+      `legacy-db: the day is 2026-01-14, not ${DAY}`,
+    ]);
+  });
+
   it('refuses a snapshot that does not restore, naming legacy-db', async () => {
     const { visitor, services } = fakeWorld({ restoreFails: true });
 

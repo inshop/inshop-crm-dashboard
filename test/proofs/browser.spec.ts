@@ -1,10 +1,191 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chartLastDay,
+  freshContext,
   pageAddress,
+  recordScenario,
+  runStep,
   sessionCookieNames,
+  signInFormMissing,
   tokenClaims,
   watchApi,
 } from '../../scripts/checks/browser.mjs';
+
+// The dashboard's chart is drawn from the rows of its statistics in order, and its last day is the
+// name of the last row. The rows of the old API end on the database's current day.
+describe('the last day of the dashboard chart', () => {
+  const statistics = (names: string[]) => ({
+    'hydra:member': [
+      {
+        clients_30: names.map((name, index) => ({ name, cnt: index })),
+        events_30: [],
+      },
+    ],
+  });
+
+  it('gives the day of the last row of the statistics, as the chart draws it', () => {
+    expect(chartLastDay(statistics(['2026-11-29', '2026-12-27', '2026-12-28']))).toBe('2026-12-28');
+  });
+
+  it('gives nothing when the statistics hold no row', () => {
+    expect(chartLastDay(statistics([]))).toBeUndefined();
+    expect(chartLastDay({ 'hydra:member': [] })).toBeUndefined();
+    expect(chartLastDay(undefined)).toBeUndefined();
+  });
+
+  it('gives nothing when the last row is not a day', () => {
+    expect(chartLastDay(statistics(['2026-12-28', 'today']))).toBeUndefined();
+  });
+});
+
+// A sign-in whose form is missing names the page it is on and its origin, and every line that page shows,
+// so a visit that finds no form says what it found instead, and the evidence is not cut when the page closes.
+describe('the message of a sign-in whose form is missing', () => {
+  const pageShowing = (body: string) => ({
+    url: () => 'http://admin.test/dashboard',
+    locator: (selector: string) => ({
+      innerText: () => Promise.resolve(selector === 'body' ? body : ''),
+      evaluateAll: () => Promise.resolve([]),
+    }),
+  });
+
+  it('names the path, the origin and the lines the page shows', async () => {
+    const message = await signInFormMissing(pageShowing('Welcome\nLogout'), {
+      message: 'locator.fill: Timeout 30000ms exceeded.',
+    });
+    expect(message).toBe(
+      'locator.fill: Timeout 30000ms exceeded.; the page is at /dashboard on http://admin.test, and shows: Welcome | Logout',
+    );
+  });
+
+  // The two cases of the old 300-character cut are replaced by this one: the old cut is removed with its
+  // behavior. A text longer than that old limit arrives whole, so the message keeps all the visible text.
+  it('shows a text longer than 300 characters whole, with no cut', async () => {
+    const text = `${'x'.repeat(300)} the end`;
+    const message = await signInFormMissing(pageShowing(text), { message: 'fill' });
+    expect(message.endsWith(`shows: ${text}`)).toBe(true);
+  });
+});
+
+// In a run the renderer answers every new context with the same one, so a visit's cookies would reach the
+// next visit. The fake browser gives the same context twice, and the first visit's cookie must be cleared
+// before the second visit's first page opens.
+describe('the browser context of each visit', () => {
+  it('starts a visit with no cookie left by the visit before it', async () => {
+    const jar: Array<{ name: string; value: string }> = [];
+    const context = {
+      clearCookies: () => {
+        jar.length = 0;
+        return Promise.resolve();
+      },
+      route: () => Promise.resolve(),
+    };
+    const browser = { newContext: () => Promise.resolve(context) };
+
+    await freshContext(browser, 'http://admin.test/');
+    jar.push({ name: 't', value: 'token-value' });
+    await freshContext(browser, 'http://admin.test/');
+
+    expect(jar).toStrictEqual([]);
+  });
+});
+
+// A visit records the address with its query and the browser title, so two visits that differ only in the
+// query, or only in the title, give records that differ. The fake browser shows one address and one title.
+describe('the address and the title a recording keeps', () => {
+  const SCENARIO = {
+    path: '/clients',
+    steps: [],
+    width: 1440,
+    time: new Date('2026-01-15T12:00:00Z'),
+  };
+
+  function fakeBrowser(address: string, title: string) {
+    const page = {
+      on: () => undefined,
+      off: () => undefined,
+      mainFrame: () => ({}),
+      clock: { setFixedTime: () => Promise.resolve() },
+      goto: () => Promise.resolve(null),
+      waitForTimeout: () => Promise.resolve(),
+      url: () => address,
+      title: () => Promise.resolve(title),
+      screenshot: () => Promise.resolve(Buffer.alloc(0)),
+      locator: () => ({
+        innerText: () => Promise.resolve('Clients'),
+        evaluateAll: () => Promise.resolve([]),
+      }),
+    };
+    const context = {
+      clearCookies: () => Promise.resolve(),
+      route: () => Promise.resolve(),
+      newPage: () => Promise.resolve(page),
+      close: () => Promise.resolve(),
+    };
+    return { newContext: () => Promise.resolve(context) };
+  }
+
+  const visit = (address: string, title = 'Clients - Admin') =>
+    recordScenario(fakeBrowser(address, title), 'http://admin.test/', '/api', SCENARIO);
+
+  it('keeps the query of the address the page shows', async () => {
+    const recording = await visit('http://admin.test/clients?orderBy=name&page=2');
+    expect(recording.behaviour).toStrictEqual([{ step: 0, path: '/clients?orderBy=name&page=2' }]);
+  });
+
+  it('records a different behaviour for two visits that differ only in the query', async () => {
+    const byName = await visit('http://admin.test/clients?orderBy=name');
+    const byId = await visit('http://admin.test/clients?orderBy=id');
+    expect(byId.behaviour).not.toStrictEqual(byName.behaviour);
+  });
+
+  it('records the browser title, so two visits that differ only in it record different titles', async () => {
+    const first = await visit('http://admin.test/clients', 'Homepage title - v2');
+    const second = await visit('http://admin.test/clients', 'Homepage title - v3');
+    expect(first.title).toBe('Homepage title - v2');
+    expect(second.title).not.toBe(first.title);
+  });
+});
+
+// A step that says ifShown clicks its element only when the element is visible at that moment, so a
+// notice that a page may not open is closed when it shows and skipped when it does not. A step without
+// ifShown still clicks, as before. The fake page has one element, visible or hidden, and records clicks.
+describe('the click of a scenario step with ifShown', () => {
+  const quiet = { inFlight: () => 0, started: () => 0 };
+  const pageWith = (visible: boolean) => {
+    const clicks: string[] = [];
+    const page = {
+      locator: (selector: string) => ({
+        isVisible: () => Promise.resolve(visible),
+        click: () => {
+          clicks.push(selector);
+          return Promise.resolve();
+        },
+      }),
+      waitForTimeout: () => Promise.resolve(),
+    };
+    return { page, clicks };
+  };
+  const notice = { action: 'click' as const, selector: '.mdi-close', ifShown: true };
+
+  it('skips an element that is not visible', async () => {
+    const { page, clicks } = pageWith(false);
+    await runStep(page, 'http://admin.test', notice, quiet);
+    expect(clicks).toStrictEqual([]);
+  });
+
+  it('clicks an element that is visible', async () => {
+    const { page, clicks } = pageWith(true);
+    await runStep(page, 'http://admin.test', notice, quiet);
+    expect(clicks).toStrictEqual(['.mdi-close']);
+  });
+
+  it('clicks an element that is not visible when the step does not say ifShown', async () => {
+    const { page, clicks } = pageWith(false);
+    await runStep(page, 'http://admin.test', { action: 'click', selector: '.mdi-close' }, quiet);
+    expect(clicks).toStrictEqual(['.mdi-close']);
+  });
+});
 
 // The browser visitor opens each page at the admin's address plus the page's path. An address that
 // ends in a slash must not give a doubled one: the front cannot read a path of "//" and answers 502.

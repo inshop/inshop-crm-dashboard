@@ -19,6 +19,14 @@ const PROOFS: Record<string, string> = {
   secrets: 'test/proofs/supply-chain.spec.ts',
   smoke: 'test/proofs/running.spec.ts',
   'legacy-smoke': 'test/proofs/legacy-smoke.spec.ts',
+  'legacy-recording': 'test/proofs/parity-session.spec.ts',
+  'parity-sign-in': 'test/proofs/parity-run.spec.ts',
+  'parity-dictionaries': 'test/proofs/parity-run.spec.ts',
+  'parity-clients': 'test/proofs/parity-run.spec.ts',
+  'parity-users': 'test/proofs/parity-run.spec.ts',
+  'parity-projects': 'test/proofs/parity-run.spec.ts',
+  'parity-dashboard': 'test/proofs/parity-run.spec.ts',
+  'parity-calendar': 'test/proofs/parity-run.spec.ts',
 };
 
 interface Rule {

@@ -1,0 +1,19 @@
+# The old database (PostgreSQL 13 of inshop-crm-api) with a fixed clock. The server preloads the
+# distribution's libfaketime, which reads the clock file named by FAKETIME_TIMESTAMP_FILE. docker-compose.yml
+# builds this image for legacy-db and sets that file to /parity/clock/now, read-only from parity/legacy/clock.
+FROM postgres:13
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends faketime \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s "$(find /usr/lib -name libfaketime.so.1 | head -n 1)" /usr/local/lib/libfaketime.so.1 \
+ && test -f /usr/local/lib/libfaketime.so.1
+
+ENV LD_PRELOAD=/usr/local/lib/libfaketime.so.1 \
+    FAKETIME_TIMESTAMP_FILE=/swarmloop/clock/now \
+    FAKETIME_NO_CACHE=1 \
+    FAKETIME_DONT_FAKE_MONOTONIC=1
+
+# libfaketime shares a named semaphore between the processes that preload it. The root entrypoint
+# creates it, and postgres cannot open it after `exec gosu postgres`, so the server runs as postgres.
+USER postgres

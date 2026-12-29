@@ -8,6 +8,11 @@ export function runIfMain(moduleUrl, main) {
   }
 }
 
+// The message of an error, or the text of a value that is not one.
+export function messageOf(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 // Prints each problem and sets the exit code: zero when there is none.
 export function finish(label, problems) {
   for (const problem of problems) {
