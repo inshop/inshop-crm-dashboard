@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { SESSION_COOKIES } from '../../parity/legacy/front.mjs';
+import { routeRequests } from './page-routes.mjs';
 
 // The Playwright adapter of the browser check. It opens the old admin in the renderer of the run,
 // through CDP, or in a browser of its own when there is none. It reports what the page did, and
@@ -20,7 +21,7 @@ const STATISTICS_PATH = '/users/dashboard';
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * @typedef {{ action: 'open', value: string }} OpenStep
- * @typedef {{ action: 'click' | 'fill' | 'press', selector: string, value?: string }} ActionStep
+ * @typedef {{ action: 'click' | 'fill' | 'press', selector: string, value?: string, ifShown?: boolean }} ActionStep
  * @typedef {OpenStep | ActionStep} Step
  * @typedef {{ login: string, password: string }} User
  * @typedef {{ path: string, user?: User, steps: Step[], width: number, time: Date, readChart?: boolean }} Scenario
@@ -38,7 +39,7 @@ export async function openVisitor(origin, cdpUrl) {
   const browser = await connect(cdpUrl);
   // A new context for each check: the sign-in page must be seen signed out, with no cookie that an
   // earlier run of the renderer left behind.
-  const context = await browser.newContext();
+  const { context } = await freshContext(browser, origin);
   const page = await context.newPage();
   return { visitor: playwrightVisitor(page, origin), close: () => browser.close() };
 }
@@ -83,6 +84,23 @@ function connect(cdpUrl) {
   return cdpUrl === undefined ? chromium.launch() : chromium.connectOverCDP(cdpUrl);
 }
 
+// Makes the browser context of one visit, with no cookie left by an earlier visit. In a run the renderer
+// answers every new context with the same one, so a visit's cookies would reach the next visit unless they
+// are cleared here, before its first page opens. The old admin keeps its session in cookies only, so a
+// cleared context starts every visit signed out. The context's requests are routed as page-routes.mjs says.
+/**
+ * @param {{ newContext: (options?: object) => Promise<{ clearCookies: () => Promise<void>, route: (pattern: string, handler: (route: object) => Promise<void>) => Promise<void> }> }} browser the browser, or a fake of its `newContext`
+ * @param {string} origin the address of the admin
+ * @param {object} [options] the context's options, such as its viewport
+ * @returns {Promise<{ context: { newPage: () => Promise<object> }, routes: { refused: () => object[], reset: () => void } }>}
+ */
+export async function freshContext(browser, origin, options) {
+  const context = await browser.newContext(options);
+  await context.clearCookies();
+  const routes = await routeRequests(context, origin);
+  return { context, routes };
+}
+
 function playwrightVisitor(page, origin) {
   return {
     async setClock(time) {
@@ -108,7 +126,12 @@ function playwrightVisitor(page, origin) {
     async signIn({ login, password }) {
       const api = watchApi(page);
       try {
-        await page.locator('input[name="login"]').fill(login);
+        await page
+          .locator('input[name="login"]')
+          .fill(login)
+          .catch(async (error) => {
+            throw new Error(await signInFormMissing(page, error));
+          });
         await page.locator('input[name="password"]').fill(password);
         await page.getByRole('button', { name: 'Sign in' }).click();
         // The page leaves the sign-in path when the sign-in is done; a failed one stays on it.
@@ -134,7 +157,9 @@ function playwrightVisitor(page, origin) {
  * @returns {Promise<Recording>}
  */
 async function recordScenario(browser, origin, apiPrefix, scenario) {
-  const context = await browser.newContext({ viewport: viewportOf(scenario.width) });
+  const { context, routes } = await freshContext(browser, origin, {
+    viewport: viewportOf(scenario.width),
+  });
   try {
     const page = await context.newPage();
     const tracker = trackRequests(page);
@@ -144,6 +169,8 @@ async function recordScenario(browser, origin, apiPrefix, scenario) {
       scenario.user === undefined
         ? undefined
         : await signInAs(page, origin, visitor, scenario.user, tracker);
+    // The refusals of the sign-in are not part of the scenario, as its API calls are not.
+    routes.reset();
     const api = watchApi(page, { prefix: apiPrefix, payload: true });
     const statistics = scenario.readChart ? watchStatistics(page) : undefined;
     await openPath(page, origin, scenario.path, tracker);
@@ -155,7 +182,7 @@ async function recordScenario(browser, origin, apiPrefix, scenario) {
     return {
       screenshot: await page.screenshot({ fullPage: true }),
       texts: await visibleTexts(page),
-      requests: api.calls(),
+      requests: [...api.calls(), ...routes.refused()],
       behaviour,
       ...(signedInPath === undefined ? {} : { signedInPath }),
       ...(statistics === undefined ? {} : { chartLastDay: await statistics() }),
@@ -219,14 +246,24 @@ async function openPath(page, origin, path, tracker) {
 }
 
 // Runs one step of a scenario: an open goes to its path in the same context, and any other action
-// runs on the element its selector names. Then it waits until the requests the step started have
-// finished.
-async function runStep(page, origin, step, tracker) {
+// runs on the element its selector names. A step with ifShown runs only when that element is visible at
+// that moment, and is skipped otherwise, so a step can close a notice that a page may not show. Then it
+// waits until the requests the step started have finished.
+/**
+ * @param {object} page the Playwright page, or a fake of its `goto`, `locator` and `waitForTimeout`
+ * @param {string} origin
+ * @param {Step} step
+ * @param {{ inFlight: () => number, started: () => number }} tracker
+ */
+export async function runStep(page, origin, step, tracker) {
   if (step.action === 'open') {
     await openPath(page, origin, step.value, tracker);
     return;
   }
   const element = page.locator(step.selector);
+  if (step.ifShown && !(await element.isVisible())) {
+    return;
+  }
   if (step.action === 'click') {
     await element.click();
   } else if (step.action === 'fill') {
@@ -252,12 +289,12 @@ export function trackRequests(page) {
     started += 1;
     pending.add(request);
   });
-  const finish = (request) => {
-    pending.delete(request);
+  page.on('requestfinished', (request) => pending.delete(request));
+  page.on('requestfailed', (request) => pending.delete(request));
+  return {
+    inFlight: () => pending.size,
+    started: () => started,
   };
-  page.on('requestfinished', finish);
-  page.on('requestfailed', finish);
-  return { inFlight: () => pending.size, started: () => started };
 }
 
 // Waits in quiet windows until nothing is in flight and no request started in the last window. A
@@ -292,6 +329,20 @@ async function visibleTexts(page) {
   return [...body.split('\n'), ...fields.flatMap(({ value, placeholder }) => [value, placeholder])]
     .map((text) => text.trim())
     .filter((text) => text !== '');
+}
+
+// The message of a sign-in whose form was not found: the error, the path and origin the browser is on, and
+// the lines the page shows, so a visit that finds no form says what it found instead. Only the page's
+// texts, and the values and placeholders of its fields, are read: never a password value, a cookie or a token.
+/**
+ * @param {object} page the Playwright page, or a fake of its `url` and `locator`
+ * @param {{ message: string }} error the error of the failed fill
+ * @returns {Promise<string>}
+ */
+export async function signInFormMissing(page, error) {
+  const lines = await visibleTexts(page).catch(() => []);
+  const { origin } = new URL(page.url());
+  return `${error.message}; the page is at ${pathOf(page.url())} on ${origin}, and shows: ${lines.join(' | ')}`;
 }
 
 // Collects the method, path and status of each API call the page sends, and the path, status, Date

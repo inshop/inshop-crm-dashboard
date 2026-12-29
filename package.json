@@ -37,6 +37,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/roboto": "5.2.10",
+    "@mdi/font": "5.9.55",
     "@next/eslint-plugin-next": "^16.5.3",
     "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",

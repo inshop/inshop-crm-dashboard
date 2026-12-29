@@ -8,6 +8,9 @@ export const DEMO = Object.freeze({ login: 'demo', password: 'demo' });
 // The sign-in front of the screens (parity/legacy/front.mjs), which the screens' serve command starts.
 // Its old admin and old API addresses are the compose network's unless the environment names others.
 const FRONT_PORT = 3100;
+// The forwarding listener beside the front, on the app's host: a recording in a run reaches the old admin
+// through it, because the app's browser reaches the app on every port and no other host.
+export const FORWARD_PORT = 3101;
 const NETWORK_ADMIN_URL = 'http://legacy-admin:3000';
 const NETWORK_API_URL = 'http://legacy-web';
 
@@ -43,8 +46,11 @@ export function baseUrl(env = process.env) {
   return env.SWARMLOOP_APP_URL || PUBLISHED_ADMIN_URL;
 }
 
-// The address a recording reaches the old admin at. It never takes SWARMLOOP_APP_URL, the sign-in
-// front: a recording signs in through the admin's own form. The new target needs PARITY_URL.
+// The address a recording reaches the old admin at. PARITY_URL, then LEGACY_ADMIN_URL, take precedence.
+// In a run SWARMLOOP_APP_URL is the sign-in front, which a recording never reaches: the recording reaches
+// the forwarding listener beside it, on the app's host and FORWARD_PORT, which adds no session, so the old
+// admin's own sign-in is what it sees. Outside a run it is the published port in CI, or the compose
+// network. The new target needs PARITY_URL.
 /**
  * @param {Partial<NodeJS.ProcessEnv>} [env]
  * @param {string} [marker]
@@ -61,7 +67,17 @@ export function recordingUrl(env = process.env, marker) {
   if (env.LEGACY_ADMIN_URL) {
     return env.LEGACY_ADMIN_URL;
   }
+  if (env.SWARMLOOP_APP_URL) {
+    return forwardingUrl(env.SWARMLOOP_APP_URL);
+  }
   return servicesUrl(env) === undefined ? PUBLISHED_ADMIN_URL : NETWORK_ADMIN_URL;
+}
+
+// The origin of the forwarding listener: the app's host with FORWARD_PORT in place of its port.
+function forwardingUrl(appUrl) {
+  const address = new URL(appUrl);
+  address.port = String(FORWARD_PORT);
+  return address.origin;
 }
 
 // The commit of the new target a report names, or unknown when the run gives none.
@@ -91,11 +107,11 @@ export function cdpUrl(env = process.env) {
   return env.SWARMLOOP_CDP_URL || undefined;
 }
 
-// The settings of the sign-in front: the old admin it proxies to, the old API it signs in to, the
-// demo login and the port it listens on.
+// The settings of the sign-in front and its forwarding listener: the old admin they proxy to, the old API
+// the front signs in to, the demo login, and the two ports they listen on.
 /**
  * @param {Partial<NodeJS.ProcessEnv>} [env]
- * @returns {{ upstream: string, api: string, username: string, password: string, port: number }}
+ * @returns {{ upstream: string, api: string, username: string, password: string, port: number, forwardPort: number }}
  */
 export function frontOf(env = process.env) {
   return {
@@ -104,5 +120,6 @@ export function frontOf(env = process.env) {
     username: DEMO.login,
     password: DEMO.password,
     port: FRONT_PORT,
+    forwardPort: FORWARD_PORT,
   };
 }
