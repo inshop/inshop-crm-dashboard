@@ -104,10 +104,38 @@ describe('the CI jobs run every declared check', () => {
     ]);
   });
 
-  it('runs the smoke twice in the legacy job', () => {
-    const legacy = jobBlock(workflow, 'legacy');
-    expect(legacy.match(/run: npm run legacy-smoke/g)?.length).toBe(2);
-  });
+  it.each(['legacy', 'legacy-again'])(
+    'starts the services in %s, then runs the smoke once after they are up, with no needs',
+    (job) => {
+      const block = jobBlock(workflow, job);
+      expect(block).toContain('docker compose --profile legacy up --wait legacy-admin legacy-mail');
+      expect(block.match(/run: npm run legacy-smoke/g)?.length, job).toBe(1);
+      expect(block.indexOf('wait "$services"'), job).toBeLessThan(block.indexOf(SMOKE_STEP));
+      expect(block, job).not.toMatch(/^ {4}needs:/m);
+    },
+  );
+
+  it.each(['legacy', 'legacy-again'])(
+    'starts the services of %s in the background, installs, then waits for them',
+    (job) => {
+      const start =
+        stepsOf(jobBlock(workflow, job)).find((step) =>
+          step.includes('up --wait legacy-admin legacy-mail'),
+        ) ?? '';
+      const order = [
+        'up --wait legacy-admin legacy-mail &',
+        'services=$!',
+        'npm ci',
+        'npx playwright install --with-deps chromium',
+        'wait "$services"',
+      ].map((text) => start.indexOf(text));
+      expect(
+        order.every((index) => index !== -1),
+        job,
+      ).toBe(true);
+      expect(order, job).toStrictEqual([...order].sort((a, b) => a - b));
+    },
+  );
 });
 
 describe('the domain test on free loopback ports', () => {

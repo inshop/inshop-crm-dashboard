@@ -85,10 +85,17 @@ which need services: a check without the key needs all of them, as `legacy-smoke
 system's services are not started by a plain up. Run the legacy check with
 `docker compose --profile legacy up --wait legacy-admin legacy-mail`, then `npm run legacy-smoke` and
 `npm run legacy-recording`.
-It takes about 100 to 130 s, measured in the run's checks step, including the start of the old
-system's services; the check reports no time per step.
+Each check holds the cores its entry in `.swarmloop.json` names (`cores`, and `browserCores` for a
+browser check that sets it). The legacy check takes about 100 to 130 s as the time of the check itself
+in a run, including the start of the old system's services and not the wait for a place; the check
+reports no time per step.
 The browser they open is the run's renderer when `SWARMLOOP_CDP_URL` is set, and otherwise a
-Chromium of its own (`npx playwright install chromium`). The CI `legacy` job runs the smoke check twice, from
-clean. Every check of `.swarmloop.json` runs in some CI job: `test/proofs/ci.spec.ts` fails when one
+Chromium of its own (`npx playwright install chromium`). The CI `legacy` and `legacy-again` jobs run side by side, each from clean: each starts the old
+system while it installs its dependencies and the smoke check's browser, then runs
+`npm run legacy-smoke` once; `legacy` also runs `npm run legacy-recording`. Each takes about 4 min,
+estimated from the CI log of 2026-12-28 and not measured after this change, against a target of about
+3.5 min that is not shown to be met; the CI time of `legacy-recording` is not measured, and it may make
+`legacy` longer. A layer cache for the old system's images is the next option if CI runs stay above
+the target. Every check of `.swarmloop.json` runs in some CI job: `test/proofs/ci.spec.ts` fails when one
 does not. It does not run `npm run audit`: CI runs the audit as its own blocking step of the `checks`
 job, because the audit needs a network and a run's checks step has none.

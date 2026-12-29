@@ -485,27 +485,35 @@
     ]
   },
   "checks": [
-    { "name": "format", "run": "npm run format", "services": [] },
-    { "name": "lint", "run": "npm run lint", "services": [] },
-    { "name": "typecheck", "run": "npm run typecheck", "services": [] },
-    { "name": "test", "run": "npm test", "services": [] },
-    { "name": "build", "run": "npm run build", "services": [] },
-    { "name": "modules", "run": "npm run modules", "services": [] },
-    { "name": "boundaries", "run": "npm run boundaries", "services": [] },
-    { "name": "unused", "run": "npm run unused", "services": [] },
-    { "name": "secrets", "run": "npm run secrets", "services": [] },
-    { "name": "smoke", "run": "npm run build && npm run smoke", "services": [] },
-    { "name": "legacy-smoke", "run": "npm run legacy-smoke", "browser": true },
+    { "name": "format", "run": "npm run format", "cores": 2, "services": [] },
+    { "name": "lint", "run": "npm run lint", "cores": 2, "services": [] },
+    { "name": "typecheck", "run": "npm run typecheck", "cores": 2, "services": [] },
+    { "name": "test", "run": "npm test", "cores": 2, "services": [] },
+    { "name": "build", "run": "npm run build", "cores": 2, "services": [] },
+    { "name": "modules", "run": "npm run modules", "cores": 2, "services": [] },
+    { "name": "boundaries", "run": "npm run boundaries", "cores": 2, "services": [] },
+    { "name": "unused", "run": "npm run unused", "cores": 2, "services": [] },
+    { "name": "secrets", "run": "npm run secrets", "cores": 1, "services": [] },
+    { "name": "smoke", "run": "npm run build && npm run smoke", "cores": 2, "services": [] },
+    {
+      "name": "legacy-smoke",
+      "run": "npm run legacy-smoke",
+      "browser": true,
+      "cores": 1,
+      "browserCores": 1
+    },
     {
       "name": "legacy-recording",
       "run": "npm run legacy-recording",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"]
     },
     {
       "name": "parity-sign-in",
       "run": "npm run parity -- sign-in",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/sign-in",
       "paths": [
@@ -538,6 +546,7 @@
       "name": "parity-dictionaries",
       "run": "npm run parity -- dictionaries",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/dictionaries",
       "paths": [
@@ -570,6 +579,7 @@
       "name": "parity-clients",
       "run": "npm run parity -- clients",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/clients",
       "paths": [
@@ -602,6 +612,7 @@
       "name": "parity-users",
       "run": "npm run parity -- users",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/users",
       "paths": [
@@ -634,6 +645,7 @@
       "name": "parity-projects",
       "run": "npm run parity -- projects",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/projects",
       "paths": [
@@ -666,6 +678,7 @@
       "name": "parity-dashboard",
       "run": "npm run parity -- dashboard",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/dashboard",
       "paths": [
@@ -698,6 +711,7 @@
       "name": "parity-calendar",
       "run": "npm run parity -- calendar",
       "browser": true,
+      "cores": 1,
       "services": ["legacy-db", "legacy-php", "legacy-web", "legacy-admin"],
       "artifacts": "coverage/parity/calendar",
       "paths": [

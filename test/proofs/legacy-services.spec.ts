@@ -126,6 +126,10 @@ describe('the pins of the old system', () => {
     expect(checkoutsOf('legacy')).toStrictEqual([api, admin]);
   });
 
+  it('checks out the pinned old API and old admin in the CI legacy-again job', () => {
+    expect(checkoutsOf('legacy-again')).toStrictEqual([api, admin]);
+  });
+
   it('checks out the pinned old API and old admin in the CI parity job', () => {
     expect(checkoutsOf('parity')).toStrictEqual([api, admin]);
   });
